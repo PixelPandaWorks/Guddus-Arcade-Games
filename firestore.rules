@@ -1,0 +1,239 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+
+    // ===================================
+    // YAHTZEE GAME
+    // ===================================
+
+    function isPlayerInYahtzee() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isJoiningYahtzeeGame() {
+      return incoming().status == 'waiting' &&
+             request.auth.uid in incoming().playerIds &&
+             !(request.auth.uid in existing().playerIds);
+    }
+
+    function isValidGame(data) {
+      return data.keys().hasAll(['status', 'hostId', 'playerIds', 'playerNames', 'currentTurnIndex', 'dice', 'kept', 'rollsLeft', 'scores', 'round', 'createdAt', 'updatedAt']) &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.hostId is string &&
+             data.playerIds is list &&
+             data.playerIds.size() <= 4 &&
+             data.playerNames is map &&
+             data.currentTurnIndex is number &&
+             data.dice is list && data.dice.size() == 5 &&
+             data.kept is list && data.kept.size() == 5 &&
+             data.rollsLeft is number && data.rollsLeft >= 0 && data.rollsLeft <= 3 &&
+             data.scores is map &&
+             data.round is number && data.round >= 1 && data.round <= 14 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    match /games/{gameId} {
+      allow read: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInYahtzee());
+      
+      allow list: if isAuthenticated(); // To allow querying for waiting games
+
+      allow create: if isAuthenticated() && 
+                    isValidId(gameId) &&
+                    isValidGame(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().playerIds.size() == 1;
+                    
+      allow update: if isAuthenticated() && 
+                    isValidId(gameId) &&
+                    isValidGame(incoming()) &&
+                    (
+                      isJoiningYahtzeeGame() || 
+                      (isPlayerInYahtzee() && existing().status == 'playing') ||
+                      (isPlayerInYahtzee() && existing().status == 'waiting' && incoming().status == 'playing')
+                    );
+    }
+
+    // ===================================
+    // OVERRIDE GAME
+    // ===================================
+
+    function isPlayerInOverride() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isJoiningOverrideGame() {
+      return incoming().status == 'waiting' &&
+             request.auth.uid in incoming().playerIds &&
+             !(request.auth.uid in existing().playerIds);
+    }
+
+    function isValidOverrideGame(data) {
+      return data.keys().hasAll(['status', 'hostId', 'playerIds', 'playerNames', 'currentTurnIndex', 'direction', 'deck', 'discardPile', 'currentColor', 'hands', 'unoFlags', 'createdAt', 'updatedAt']) &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.hostId is string &&
+             data.playerIds is list &&
+             data.playerIds.size() <= 4 &&
+             data.playerNames is map &&
+             data.currentTurnIndex is number &&
+             data.direction is number &&
+             data.deck is list &&
+             data.discardPile is list &&
+             data.currentColor is string &&
+             data.hands is map &&
+             data.unoFlags is map &&
+             (data.winnerId == null || data.winnerId is string) &&
+             (data.pendingWildAction == null || data.pendingWildAction is map) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    match /override_games/{gameId} {
+      allow read: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInOverride());
+      
+      allow list: if isAuthenticated(); // To allow querying for waiting games
+      
+      allow create: if isAuthenticated() && 
+                    isValidId(gameId) &&
+                    isValidOverrideGame(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().playerIds.size() == 1;
+                    
+      allow update: if isAuthenticated() && 
+                    isValidId(gameId) &&
+                    isValidOverrideGame(incoming()) &&
+                    (
+                      isJoiningOverrideGame() || 
+                      (isPlayerInOverride() && existing().status == 'playing') ||
+                      (isPlayerInOverride() && existing().status == 'waiting' && incoming().status == 'playing') ||
+                      (isPlayerInOverride() && incoming().status == 'finished')
+                    );
+    }
+    // ===================================
+    // LUDO GAME
+    // ===================================
+
+    function isPlayerInLudo() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isJoiningLudoGame() {
+      return incoming().status == 'waiting' &&
+             request.auth.uid in incoming().playerIds &&
+             !(request.auth.uid in existing().playerIds);
+    }
+
+    function isValidLudoGame(data) {
+      return data.keys().hasAll(['status', 'hostId', 'playerIds', 'playerNames', 'playerColors', 'currentTurnIndex', 'tokens', 'diceValue', 'diceRolled', 'createdAt', 'updatedAt']) &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.hostId is string &&
+             data.playerIds is list &&
+             data.playerIds.size() <= 4 &&
+             data.playerNames is map &&
+             data.playerColors is map &&
+             data.currentTurnIndex is number &&
+             data.tokens is map &&
+             data.diceValue is number &&
+             data.diceRolled is bool &&
+             (data.winnerId == null || data.winnerId is string) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    match /ludo_games/{gameId} {
+      allow read: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInLudo());
+      
+      allow list: if isAuthenticated(); // To allow querying for waiting games
+      
+      allow create: if isAuthenticated() && 
+                    isValidId(gameId) &&
+                    isValidLudoGame(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().playerIds.size() == 1;
+                    
+      allow update: if isAuthenticated() && 
+                    isValidId(gameId) &&
+                    isValidLudoGame(incoming()) &&
+                    (
+                      isJoiningLudoGame() || 
+                      (isPlayerInLudo() && existing().status == 'playing') ||
+                      (isPlayerInLudo() && existing().status == 'waiting' && incoming().status == 'playing') ||
+                      (isPlayerInLudo() && incoming().status == 'finished')
+                    );
+    }
+    // ===================================
+    // CHESS GAME
+    // ===================================
+
+    function isPlayerInChess() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isJoiningChessGame() {
+      return incoming().status == 'waiting' &&
+             request.auth.uid in incoming().playerIds &&
+             !(request.auth.uid in existing().playerIds);
+    }
+
+    function isValidChessGame(data) {
+      return data.keys().hasAll(['status', 'hostId', 'playerIds', 'playerNames', 'fen', 'turn', 'createdAt', 'updatedAt']) &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.hostId is string &&
+             data.playerIds is list &&
+             data.playerIds.size() <= 2 &&
+             data.playerNames is map &&
+             data.fen is string &&
+             data.turn in ['w', 'b'] &&
+             (data.get('winnerId', null) == null || data.winnerId is string) &&
+             (data.get('draw', null) == null || data.draw is bool) &&
+             (data.get('botLevel', null) == null || data.botLevel is number) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    match /chess_games/{gameId} {
+      allow read: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInChess());
+      
+      allow list: if isAuthenticated(); // To allow querying for waiting games
+      
+      allow create: if isAuthenticated() && 
+                    isValidId(gameId) &&
+                    isValidChessGame(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().playerIds.size() <= 2;
+                    
+      allow update: if isAuthenticated() && 
+                    isValidId(gameId) &&
+                    isValidChessGame(incoming()) &&
+                    (
+                      isJoiningChessGame() || 
+                      (isPlayerInChess() && existing().status == 'playing') ||
+                      (isPlayerInChess() && existing().status == 'waiting' && incoming().status == 'playing') ||
+                      (isPlayerInChess() && incoming().status == 'finished') ||
+                      (isPlayerInChess() && existing().status == 'finished')
+                    );
+    }
+
+  }
+}
