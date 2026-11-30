@@ -229,7 +229,7 @@ export default function App() {
         >
           EXIT
         </button>
-        <MrWhiteGame />
+        <MrWhiteGame initialJoinId={joinId} />
       </div>
     );
   }

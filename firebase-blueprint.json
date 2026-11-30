@@ -216,6 +216,182 @@
         }
       },
       "required": ["status", "hostId", "playerIds", "playerNames", "fen", "turn", "createdAt", "updatedAt"]
+    },
+    "MrWhiteGame": {
+      "title": "MrWhiteGame",
+      "description": "An online multiplayer Mr. White social deduction room",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "playing", "finished"]
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["lobby", "board", "elimination", "gameover"]
+        },
+        "hostId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "playerIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "playerNames": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "botIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "botNames": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "roleMode": {
+          "type": "string",
+          "enum": ["one_white", "white_and_undercover", "two_whites"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["ALL", "FOOD", "ANIMALS", "PLACES", "TECH", "OBJECTS", "NATURE"]
+        },
+        "round": {
+          "type": "number"
+        },
+        "firstSpeakerId": {
+          "type": "string"
+        },
+        "eliminatedIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "revealedRoles": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "cpuClues": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "suspectVotes": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "lastEliminatedId": {
+          "type": "string"
+        },
+        "pendingMrWhiteGuess": {
+          "type": "object"
+        },
+        "winner": {
+          "type": "string"
+        },
+        "winReason": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "revealedWords": {
+          "type": "object"
+        },
+        "matchHasUndercover": {
+          "type": "boolean"
+        },
+        "matchNumber": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "status",
+        "phase",
+        "hostId",
+        "playerIds",
+        "playerNames",
+        "botIds",
+        "botNames",
+        "roleMode",
+        "category",
+        "round",
+        "firstSpeakerId",
+        "eliminatedIds",
+        "revealedRoles",
+        "cpuClues",
+        "suspectVotes",
+        "lastEliminatedId",
+        "pendingMrWhiteGuess",
+        "winner",
+        "winReason",
+        "revealedWords",
+        "matchHasUndercover",
+        "matchNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MrWhiteSecret": {
+      "title": "MrWhiteSecret",
+      "description": "Private per-player role/word assignment or host vault for Mr. White online room",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["player", "vault"]
+        },
+        "matchNumber": {
+          "type": "number"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["civilian", "undercover", "mr_white"]
+        },
+        "word": {
+          "type": "string"
+        },
+        "wordIcon": {
+          "type": "string"
+        },
+        "pairId": {
+          "type": "string"
+        },
+        "civilian": {
+          "type": "string"
+        },
+        "civilianIcon": {
+          "type": "string"
+        },
+        "undercover": {
+          "type": "string"
+        },
+        "undercoverIcon": {
+          "type": "string"
+        },
+        "roles": {
+          "type": "object"
+        },
+        "usedCpuClues": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "usedPairIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["kind", "matchNumber", "updatedAt"]
     }
   },
   "firestore": {
@@ -234,6 +410,14 @@
     "/chess_games/{gameId}": {
       "schema": { "$ref": "#/entities/ChessGame" },
       "description": "Chess game sessions"
+    },
+    "/mr_white_games/{gameId}": {
+      "schema": { "$ref": "#/entities/MrWhiteGame" },
+      "description": "Online Mr. White game rooms"
+    },
+    "/mr_white_games/{gameId}/secrets/{secretId}": {
+      "schema": { "$ref": "#/entities/MrWhiteSecret" },
+      "description": "Private secret words and host vault for Mr. White rooms"
     }
   }
 }

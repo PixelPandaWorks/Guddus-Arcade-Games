@@ -19,6 +19,8 @@ import {
   Shuffle,
   Mic,
   CheckCircle2,
+  Wifi,
+  Smartphone,
 } from 'lucide-react';
 import { WordCategory, WordPair } from '../data/mrWhiteWords';
 import {
@@ -35,6 +37,7 @@ import {
   pickBotMrWhiteGuess,
   checkWinCondition,
 } from '../utils/mrWhiteLogic';
+import MrWhiteOnline from './MrWhiteOnline';
 
 type GamePhase = 'SETUP' | 'REVEAL' | 'BOARD' | 'ELIMINATION' | 'GAMEOVER';
 
@@ -85,8 +88,18 @@ function CpuBadge({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export default function MrWhiteGame() {
-  // --- Setup State ---
+export default function MrWhiteGame({
+  initialJoinId,
+}: {
+  initialJoinId?: string | null;
+}) {
+  // --- Mode State (Offline Pass & Play vs Online Multiplayer) ---
+  const [playMode, setPlayMode] = useState<'offline' | 'online'>(() =>
+    initialJoinId ? 'online' : 'offline'
+  );
+  const [onlineInRoom, setOnlineInRoom] = useState(false);
+
+  // --- Setup State (Offline) ---
   const [humanNames, setHumanNames] = useState<string[]>(loadSavedNames);
   const [enableBots, setEnableBots] = useState(false);
   const [botCount, setBotCount] = useState(1);
@@ -441,14 +454,10 @@ export default function MrWhiteGame() {
 
       {/* Main Content Wrapper */}
       <div className="relative z-10 w-full max-w-xl mx-auto px-4 pt-16 pb-12 min-h-full flex flex-col">
-        {/* ================= SETUP PHASE ================= */}
-        {phase === 'SETUP' && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col gap-5 my-auto"
-          >
-            {/* Header */}
+        {/* Shared Header & Mode Switcher (shown on Setup / Online Home) */}
+        {((playMode === 'offline' && phase === 'SETUP') ||
+          (playMode === 'online' && !onlineInRoom)) && (
+          <div className="flex flex-col gap-5 mb-5">
             <div className="text-center relative">
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-white/10 border border-white/20 mb-3 shadow-[0_0_25px_rgba(255,255,255,0.12)]">
                 <Ghost size={24} className="text-white" />
@@ -458,7 +467,9 @@ export default function MrWhiteGame() {
               </h1>
               <div className="flex items-center justify-center gap-3 mt-2">
                 <p className="text-white/45 text-[11px] tracking-[0.22em] uppercase">
-                  Pass &amp; Play • {MIN_PLAYERS}–{MAX_PLAYERS} Players
+                  {playMode === 'online'
+                    ? `Online Multiplayer • ${MIN_PLAYERS}–${MAX_PLAYERS} Players`
+                    : `Pass & Play • ${MIN_PLAYERS}–${MAX_PLAYERS} Players`}
                 </p>
                 <button
                   onClick={() => setShowRules(true)}
@@ -470,6 +481,53 @@ export default function MrWhiteGame() {
                 </button>
               </div>
             </div>
+
+            {/* Offline vs Online Mode Toggle */}
+            <div className="grid grid-cols-2 gap-1.5 bg-white/[0.04] p-1.5 rounded-2xl border border-white/15">
+              <button
+                type="button"
+                onClick={() => setPlayMode('offline')}
+                className={`py-2.5 px-3 rounded-xl text-[11px] tracking-[0.18em] uppercase transition-all flex items-center justify-center gap-2 ${
+                  playMode === 'offline'
+                    ? 'bg-white text-black font-semibold shadow'
+                    : 'text-white/55 hover:text-white'
+                }`}
+              >
+                <Smartphone size={14} />
+                <span>Offline</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlayMode('online')}
+                className={`py-2.5 px-3 rounded-xl text-[11px] tracking-[0.18em] uppercase transition-all flex items-center justify-center gap-2 ${
+                  playMode === 'online'
+                    ? 'bg-white text-black font-semibold shadow'
+                    : 'text-white/55 hover:text-white'
+                }`}
+              >
+                <Wifi size={14} />
+                <span>Online</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ================= ONLINE MULTIPLAYER MODE ================= */}
+        {playMode === 'online' && (
+          <MrWhiteOnline
+            initialJoinId={initialJoinId}
+            onOpenRules={() => setShowRules(true)}
+            onInRoomChange={setOnlineInRoom}
+          />
+        )}
+
+        {/* ================= OFFLINE SETUP PHASE ================= */}
+        {playMode === 'offline' && phase === 'SETUP' && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex flex-col gap-5"
+          >
 
             {/* Human Players Card */}
             <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
@@ -748,7 +806,7 @@ export default function MrWhiteGame() {
         )}
 
         {/* ================= PASS & REVEAL PHASE ================= */}
-        {phase === 'REVEAL' && humanPlayers[revealIndex] && (
+        {playMode === 'offline' && phase === 'REVEAL' && humanPlayers[revealIndex] && (
           <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
             <div className="text-[10px] tracking-[0.25em] text-white/45 uppercase mb-6">
               Secret Word Distribution • {revealIndex + 1} / {humanPlayers.length}
@@ -875,7 +933,7 @@ export default function MrWhiteGame() {
         )}
 
         {/* ================= UNIFIED PLAYERS BOARD PHASE ================= */}
-        {phase === 'BOARD' && (
+        {playMode === 'offline' && phase === 'BOARD' && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1072,7 +1130,7 @@ export default function MrWhiteGame() {
         )}
 
         {/* ================= ELIMINATION & MR. WHITE GUESS ================= */}
-        {phase === 'ELIMINATION' && eliminatedPlayer && (
+        {playMode === 'offline' && phase === 'ELIMINATION' && eliminatedPlayer && (
           <motion.div
             initial={{ opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -1203,7 +1261,7 @@ export default function MrWhiteGame() {
         )}
 
         {/* ================= GAME OVER PHASE ================= */}
-        {phase === 'GAMEOVER' && wordPair && (
+        {playMode === 'offline' && phase === 'GAMEOVER' && wordPair && (
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}

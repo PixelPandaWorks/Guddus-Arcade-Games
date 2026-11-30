@@ -235,5 +235,211 @@ service cloud.firestore {
                     );
     }
 
+    // ===================================
+    // MR. WHITE ONLINE GAME
+    // ===================================
+
+    function isPlayerInMrWhite() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isValidMrWhiteGame(data) {
+      return data.keys().hasAll([
+               'status', 'phase', 'hostId', 'playerIds', 'playerNames',
+               'botIds', 'botNames', 'roleMode', 'category', 'round',
+               'firstSpeakerId', 'eliminatedIds', 'revealedRoles', 'cpuClues',
+               'suspectVotes', 'lastEliminatedId', 'pendingMrWhiteGuess',
+               'winner', 'winReason', 'revealedWords', 'matchHasUndercover',
+               'matchNumber', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'status', 'phase', 'hostId', 'playerIds', 'playerNames',
+               'botIds', 'botNames', 'roleMode', 'category', 'round',
+               'firstSpeakerId', 'eliminatedIds', 'revealedRoles', 'cpuClues',
+               'suspectVotes', 'lastEliminatedId', 'pendingMrWhiteGuess',
+               'winner', 'winReason', 'revealedWords', 'matchHasUndercover',
+               'matchNumber', 'createdAt', 'updatedAt'
+             ]) &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.phase in ['lobby', 'board', 'elimination', 'gameover'] &&
+             data.hostId is string && data.hostId.size() <= 128 &&
+             data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 12 &&
+             data.playerIds[0] is string &&
+             data.playerNames is map &&
+             data.botIds is list && data.botIds.size() <= 11 &&
+             (data.playerIds.size() + data.botIds.size()) <= 12 &&
+             data.botNames is map &&
+             data.roleMode in ['one_white', 'white_and_undercover', 'two_whites'] &&
+             data.category in ['ALL', 'FOOD', 'ANIMALS', 'PLACES', 'TECH', 'OBJECTS', 'NATURE'] &&
+             data.round is number && data.round >= 0 && data.round <= 50 &&
+             (data.firstSpeakerId == null || (data.firstSpeakerId is string && data.firstSpeakerId.size() <= 128)) &&
+             data.eliminatedIds is list && data.eliminatedIds.size() <= 12 &&
+             data.revealedRoles is map &&
+             data.cpuClues is map &&
+             data.suspectVotes is map &&
+             (data.lastEliminatedId == null || (data.lastEliminatedId is string && data.lastEliminatedId.size() <= 128)) &&
+             (
+               data.pendingMrWhiteGuess == null ||
+               (
+                 data.pendingMrWhiteGuess is map &&
+                 data.pendingMrWhiteGuess.keys().hasAll(['playerId', 'playerName', 'isBot', 'guess', 'correct']) &&
+                 data.pendingMrWhiteGuess.keys().hasOnly(['playerId', 'playerName', 'isBot', 'guess', 'correct']) &&
+                 data.pendingMrWhiteGuess.playerId is string && data.pendingMrWhiteGuess.playerId.size() <= 128 &&
+                 data.pendingMrWhiteGuess.playerName is string && data.pendingMrWhiteGuess.playerName.size() <= 32 &&
+                 data.pendingMrWhiteGuess.isBot is bool &&
+                 (data.pendingMrWhiteGuess.guess == null || (data.pendingMrWhiteGuess.guess is string && data.pendingMrWhiteGuess.guess.size() <= 60)) &&
+                 (data.pendingMrWhiteGuess.correct == null || data.pendingMrWhiteGuess.correct is bool)
+               )
+             ) &&
+             (data.winner == null || data.winner in ['civilians', 'mr_white', 'undercover', 'infiltrators']) &&
+             data.winReason is string && data.winReason.size() <= 240 &&
+             (
+               data.revealedWords == null ||
+               (
+                 data.revealedWords is map &&
+                 data.revealedWords.keys().hasAll(['civilian', 'civilianIcon', 'undercover', 'undercoverIcon']) &&
+                 data.revealedWords.keys().hasOnly(['civilian', 'civilianIcon', 'undercover', 'undercoverIcon']) &&
+                 data.revealedWords.civilian is string && data.revealedWords.civilian.size() <= 60 &&
+                 data.revealedWords.civilianIcon is string && data.revealedWords.civilianIcon.size() <= 16 &&
+                 (data.revealedWords.undercover == null || (data.revealedWords.undercover is string && data.revealedWords.undercover.size() <= 60)) &&
+                 (data.revealedWords.undercoverIcon == null || (data.revealedWords.undercoverIcon is string && data.revealedWords.undercoverIcon.size() <= 16))
+               )
+             ) &&
+             data.matchHasUndercover is bool &&
+             data.matchNumber is number && data.matchNumber >= 0 && data.matchNumber <= 1000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidMrWhiteSecret(data) {
+      return (
+               data.kind == 'player' &&
+               data.keys().hasAll(['kind', 'matchNumber', 'role', 'word', 'wordIcon', 'updatedAt']) &&
+               data.keys().hasOnly(['kind', 'matchNumber', 'role', 'word', 'wordIcon', 'updatedAt']) &&
+               data.matchNumber is number && data.matchNumber >= 1 && data.matchNumber <= 1000 &&
+               data.role in ['civilian', 'undercover', 'mr_white'] &&
+               (data.word == null || (data.word is string && data.word.size() <= 60)) &&
+               (data.wordIcon == null || (data.wordIcon is string && data.wordIcon.size() <= 16)) &&
+               data.updatedAt == request.time
+             ) ||
+             (
+               data.kind == 'vault' &&
+               data.keys().hasAll(['kind', 'matchNumber', 'pairId', 'civilian', 'civilianIcon', 'undercover', 'undercoverIcon', 'roles', 'usedCpuClues', 'usedPairIds', 'updatedAt']) &&
+               data.keys().hasOnly(['kind', 'matchNumber', 'pairId', 'civilian', 'civilianIcon', 'undercover', 'undercoverIcon', 'roles', 'usedCpuClues', 'usedPairIds', 'updatedAt']) &&
+               data.matchNumber is number && data.matchNumber >= 1 && data.matchNumber <= 1000 &&
+               data.pairId is string && data.pairId.size() <= 64 &&
+               data.civilian is string && data.civilian.size() <= 60 &&
+               data.civilianIcon is string && data.civilianIcon.size() <= 16 &&
+               data.undercover is string && data.undercover.size() <= 60 &&
+               data.undercoverIcon is string && data.undercoverIcon.size() <= 16 &&
+               data.roles is map &&
+               data.usedCpuClues is list && data.usedCpuClues.size() <= 100 &&
+               data.usedPairIds is list && data.usedPairIds.size() <= 50 &&
+               data.updatedAt == request.time
+             );
+    }
+
+    match /mr_white_games/{gameId} {
+      allow get: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInMrWhite());
+
+      allow list: if isAuthenticated() && (existing().status == 'waiting' || request.auth.uid in existing().playerIds);
+
+      allow create: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidMrWhiteGame(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().status == 'waiting' &&
+                    incoming().phase == 'lobby' &&
+                    incoming().playerIds.size() == 1 &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidMrWhiteGame(incoming()) &&
+                    incoming().hostId == existing().hostId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time &&
+                    (
+                      // Action 1: Join waiting lobby
+                      (
+                        existing().status == 'waiting' &&
+                        incoming().status == 'waiting' &&
+                        !(request.auth.uid in existing().playerIds) &&
+                        (request.auth.uid in incoming().playerIds) &&
+                        incoming().playerIds.size() == existing().playerIds.size() + 1 &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'playerNames', 'updatedAt'])
+                      ) ||
+                      // Action 2: Non-host leave waiting lobby
+                      (
+                        existing().status == 'waiting' &&
+                        incoming().status == 'waiting' &&
+                        (request.auth.uid in existing().playerIds) &&
+                        request.auth.uid != existing().hostId &&
+                        !(request.auth.uid in incoming().playerIds) &&
+                        incoming().playerIds.size() == existing().playerIds.size() - 1 &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'playerNames', 'updatedAt'])
+                      ) ||
+                      // Action 3: Host manages lobby settings, match start, elimination, verification & rematch
+                      (
+                        existing().hostId == request.auth.uid &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'status', 'phase', 'playerIds', 'playerNames', 'botIds', 'botNames',
+                          'roleMode', 'category', 'round', 'firstSpeakerId', 'eliminatedIds',
+                          'revealedRoles', 'cpuClues', 'suspectVotes', 'lastEliminatedId',
+                          'pendingMrWhiteGuess', 'winner', 'winReason', 'revealedWords',
+                          'matchHasUndercover', 'matchNumber', 'updatedAt'
+                        ])
+                      ) ||
+                      // Action 4: Alive player marks suspect on discussion board
+                      (
+                        isPlayerInMrWhite() &&
+                        !(request.auth.uid in existing().eliminatedIds) &&
+                        existing().status == 'playing' &&
+                        existing().phase == 'board' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['suspectVotes', 'updatedAt'])
+                      ) ||
+                      // Action 5: Eliminated human Mr. White submits their final guess
+                      (
+                        isPlayerInMrWhite() &&
+                        existing().status == 'playing' &&
+                        existing().phase == 'elimination' &&
+                        existing().lastEliminatedId == request.auth.uid &&
+                        existing().pendingMrWhiteGuess != null &&
+                        existing().pendingMrWhiteGuess.playerId == request.auth.uid &&
+                        existing().pendingMrWhiteGuess.guess == null &&
+                        incoming().pendingMrWhiteGuess != null &&
+                        incoming().pendingMrWhiteGuess.playerId == request.auth.uid &&
+                        incoming().pendingMrWhiteGuess.guess is string &&
+                        incoming().pendingMrWhiteGuess.guess.size() >= 1 &&
+                        incoming().pendingMrWhiteGuess.guess.size() <= 60 &&
+                        incoming().pendingMrWhiteGuess.correct == null &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['pendingMrWhiteGuess', 'updatedAt'])
+                      )
+                    );
+
+      match /secrets/{secretId} {
+        allow get: if isAuthenticated() &&
+                   isValidId(gameId) &&
+                   isValidId(secretId) &&
+                   exists(/databases/$(database)/documents/mr_white_games/$(gameId)) &&
+                   (request.auth.uid in get(/databases/$(database)/documents/mr_white_games/$(gameId)).data.playerIds) &&
+                   (
+                     secretId == request.auth.uid ||
+                     get(/databases/$(database)/documents/mr_white_games/$(gameId)).data.hostId == request.auth.uid
+                   );
+
+        allow list, delete: if false;
+
+        allow create, update: if isAuthenticated() &&
+                              isValidId(gameId) &&
+                              isValidId(secretId) &&
+                              isValidMrWhiteSecret(incoming()) &&
+                              exists(/databases/$(database)/documents/mr_white_games/$(gameId)) &&
+                              get(/databases/$(database)/documents/mr_white_games/$(gameId)).data.hostId == request.auth.uid;
+      }
+    }
+
   }
 }
