@@ -397,15 +397,15 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
   };
 
   return (
-    <div className="w-full h-full bg-[#F4F6F9] text-slate-900 font-tabletop overflow-y-auto select-none">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 pb-12">
+    <div className="w-full h-full bg-[#0a0a0c] text-white font-tabletop overflow-y-auto select-none">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 pb-16">
         {/* Top Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-3 pb-4 pr-14 border-b border-slate-200/90">
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-4 pr-14 border-b border-white/10">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
               Connect 4
             </h1>
-            <p className="text-xs font-medium text-slate-500 font-mono-tabular">
+            <p className="text-xs font-medium text-slate-400 font-mono-tabular">
               7×6 Classic Rack · Round {isOnlinePlaying ? onlineDoc.roundNumber : localRound} · {mode === 'online' ? 'Online' : mode === 'ai' ? 'vs. Computer' : 'Pass & Play'}
             </p>
           </div>
@@ -413,7 +413,7 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
             type="button"
             onClick={toggleMute}
             aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-            className="h-9 w-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+            className="h-9 w-9 rounded-xl bg-[#13161d] border border-white/10 hover:bg-white/10 text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
           >
             {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
@@ -421,12 +421,12 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
 
         {/* Mode Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <div className="inline-flex bg-slate-200/80 p-1 rounded-xl gap-1">
+          <div className="inline-flex bg-[#13161d] border border-white/10 p-1 rounded-xl gap-1">
             <button
               type="button"
               onClick={() => handleModeChange('pass')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'pass' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'pass' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Users size={14} />
@@ -436,7 +436,7 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
               type="button"
               onClick={() => handleModeChange('ai')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'ai' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'ai' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Cpu size={14} />
@@ -446,7 +446,7 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
               type="button"
               onClick={() => handleModeChange('online')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'online' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'online' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Wifi size={14} />
@@ -458,8 +458,8 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
         {mode === 'online' && !roomId ? (
           <div className="mt-2">
             <DaylightOnlinePanel
-              accentBgClass="bg-blue-700 text-white"
-              accentHoverClass="hover:bg-blue-800"
+              accentBgClass="bg-blue-600 text-white"
+              accentHoverClass="hover:bg-blue-500"
               alias={alias}
               onAliasChange={setAlias}
               initialJoinCode={initialJoinId}
@@ -482,7 +482,7 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
                       setRoomId(null);
                       setOnlineDoc(null);
                     }}
-                    className="text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer"
+                    className="text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5 cursor-pointer"
                   >
                     <LogOut size={13} />
                     <span>Leave Room</span>
@@ -492,54 +492,54 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
             )}
 
             {/* Score Strip */}
-            <div className="grid grid-cols-3 gap-3 bg-white border border-slate-200 rounded-2xl p-3 shadow-xs">
+            <div className="grid grid-cols-3 gap-3 bg-[#13161d] border border-white/10 rounded-2xl p-3">
               <div
                 className={`rounded-xl px-3 py-2 text-center transition-colors ${
                   activeTurnColor === p1Color
                     ? p1Color === 'R'
-                      ? 'bg-red-50 ring-1 ring-red-200'
-                      : 'bg-amber-50 ring-1 ring-amber-300'
-                    : 'bg-slate-50'
+                      ? 'bg-red-500/15 ring-1 ring-red-400/40'
+                      : 'bg-amber-400/15 ring-1 ring-amber-400/40'
+                    : 'bg-[#0a0c10]'
                 }`}
               >
-                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 truncate">
+                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-200 truncate">
                   <span
                     className={`w-3 h-3 rounded-full inline-block shrink-0 ${
-                      p1Color === 'R' ? 'bg-red-500 ring-1 ring-red-700/30' : 'bg-yellow-400 ring-1 ring-amber-600/30'
+                      p1Color === 'R' ? 'bg-red-500' : 'bg-yellow-400'
                     }`}
                   />
                   <span className="truncate">{p1Label}</span>
                 </div>
-                <div className="text-xl font-extrabold font-mono-tabular text-slate-900 mt-0.5">{p1Score}</div>
+                <div className="text-xl font-extrabold font-mono-tabular text-white mt-0.5">{p1Score}</div>
               </div>
-              <div className="rounded-xl px-3 py-2 text-center bg-slate-50">
-                <div className="text-xs font-semibold text-slate-500">Draws</div>
-                <div className="text-xl font-extrabold font-mono-tabular text-slate-700 mt-0.5">{drawsScore}</div>
+              <div className="rounded-xl px-3 py-2 text-center bg-[#0a0c10]">
+                <div className="text-xs font-semibold text-slate-400">Draws</div>
+                <div className="text-xl font-extrabold font-mono-tabular text-slate-200 mt-0.5">{drawsScore}</div>
               </div>
               <div
                 className={`rounded-xl px-3 py-2 text-center transition-colors ${
                   activeTurnColor === p2Color
                     ? p2Color === 'R'
-                      ? 'bg-red-50 ring-1 ring-red-200'
-                      : 'bg-amber-50 ring-1 ring-amber-300'
-                    : 'bg-slate-50'
+                      ? 'bg-red-500/15 ring-1 ring-red-400/40'
+                      : 'bg-amber-400/15 ring-1 ring-amber-400/40'
+                    : 'bg-[#0a0c10]'
                 }`}
               >
-                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 truncate">
+                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-200 truncate">
                   <span
                     className={`w-3 h-3 rounded-full inline-block shrink-0 ${
-                      p2Color === 'R' ? 'bg-red-500 ring-1 ring-red-700/30' : 'bg-yellow-400 ring-1 ring-amber-600/30'
+                      p2Color === 'R' ? 'bg-red-500' : 'bg-yellow-400'
                     }`}
                   />
                   <span className="truncate">{p2Label}</span>
                 </div>
-                <div className="text-xl font-extrabold font-mono-tabular text-slate-900 mt-0.5">{p2Score}</div>
+                <div className="text-xl font-extrabold font-mono-tabular text-white mt-0.5">{p2Score}</div>
               </div>
             </div>
 
             {/* Active Turn Text */}
             <div className="text-center">
-              <p className="text-sm sm:text-base font-bold text-slate-800">{statusText}</p>
+              <p className="text-sm sm:text-base font-bold text-white">{statusText}</p>
             </div>
 
             {/* Classic Royal Blue Connect 4 Board */}
@@ -559,8 +559,8 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
                             transition={{ duration: 0.12 }}
                             className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full shadow-md border-2 ${
                               previewColor === 'R'
-                                ? 'bg-red-500 border-red-700/40'
-                                : 'bg-yellow-400 border-amber-500/50'
+                                ? 'bg-red-500 border-red-300/60'
+                                : 'bg-yellow-400 border-yellow-200/70'
                             }`}
                           />
                         )}
@@ -570,7 +570,7 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
                 </div>
 
                 {/* Slotted Royal Blue Rack */}
-                <div className="relative bg-gradient-to-b from-blue-600 to-blue-700 p-2.5 sm:p-4 rounded-2xl shadow-lg border-b-4 border-blue-900">
+                <div className="relative bg-gradient-to-b from-blue-700 to-blue-800 p-2.5 sm:p-4 rounded-2xl shadow-2xl border border-blue-500/30 border-b-4 border-b-blue-950">
                   <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
                     {Array.from({ length: C4_COLS }).map((_, col) => {
                       const openRow = getDropRow(activeBoard, col);
@@ -592,7 +592,7 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
                           }}
                           className={`flex flex-col gap-1.5 sm:gap-2.5 rounded-xl p-0.5 transition-colors ${
                             colPlayable
-                              ? 'cursor-pointer hover:bg-blue-500/40 focus:outline-none focus:ring-2 focus:ring-white/80'
+                              ? 'cursor-pointer hover:bg-blue-500/35 focus:outline-none focus:ring-2 focus:ring-white/80'
                               : 'cursor-default'
                           }`}
                         >
@@ -608,7 +608,7 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
                             return (
                               <div
                                 key={row}
-                                className="aspect-square rounded-full bg-[#E8EEF5] shadow-[inset_0_3px_6px_rgba(15,23,42,0.3)] flex items-center justify-center overflow-hidden p-[3px]"
+                                className="aspect-square rounded-full bg-[#0a0a0c] shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] flex items-center justify-center overflow-hidden p-[3px]"
                               >
                                 {cell !== '' && (
                                   <motion.div
@@ -622,8 +622,8 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
                                     }
                                     className={`w-full h-full rounded-full relative ${
                                       cell === 'R'
-                                        ? 'bg-gradient-to-br from-red-400 via-red-500 to-red-600 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),inset_0_-3px_5px_rgba(127,29,29,0.45)]'
-                                        : 'bg-gradient-to-br from-yellow-300 via-yellow-400 to-amber-500 shadow-[inset_0_2px_4px_rgba(255,255,255,0.6),inset_0_-3px_5px_rgba(180,83,9,0.4)]'
+                                        ? 'bg-gradient-to-br from-red-400 via-red-500 to-red-600 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),inset_0_-3px_5px_rgba(127,29,29,0.5)]'
+                                        : 'bg-gradient-to-br from-yellow-300 via-yellow-400 to-amber-500 shadow-[inset_0_2px_4px_rgba(255,255,255,0.6),inset_0_-3px_5px_rgba(180,83,9,0.45)]'
                                     } ${isWin ? 'ring-4 ring-white shadow-lg scale-[1.03]' : ''}`}
                                   >
                                     <div
@@ -642,10 +642,10 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
                   </div>
                 </div>
 
-                {/* Tabletop Blue Stand Feet */}
+                {/* Stand Feet */}
                 <div className="flex justify-between px-4">
-                  <div className="w-10 h-3.5 bg-blue-800 rounded-b-lg shadow-sm" />
-                  <div className="w-10 h-3.5 bg-blue-800 rounded-b-lg shadow-sm" />
+                  <div className="w-10 h-3.5 bg-blue-900 rounded-b-lg" />
+                  <div className="w-10 h-3.5 bg-blue-900 rounded-b-lg" />
                 </div>
               </div>
             </div>
@@ -657,7 +657,7 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
                   <button
                     type="button"
                     onClick={handleOnlineRematch}
-                    className="h-11 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                    className="h-11 px-6 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <RotateCcw size={15} />
                     <span>Play Again (Swap Colors)</span>
@@ -671,7 +671,7 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
                       audio.playClick();
                       resetLocal(false, true);
                     }}
-                    className="h-11 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                    className="h-11 px-5 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <RotateCcw size={15} />
                     <span>{localFinished ? 'Next Round (Swap First)' : 'Restart Board'}</span>
@@ -682,7 +682,7 @@ export default function Connect4Game({ initialJoinId }: Connect4GameProps) {
                       audio.playClick();
                       resetLocal(true, false);
                     }}
-                    className="h-11 px-4 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+                    className="h-11 px-4 rounded-xl bg-[#13161d] border border-white/15 hover:bg-white/10 text-slate-200 text-sm font-semibold transition-colors cursor-pointer"
                   >
                     Reset Score
                   </button>

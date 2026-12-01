@@ -274,9 +274,9 @@ export const HOW_TO_PLAY_GUIDES: Record<HowToPlayGameId, HowToPlayGuide> = {
     id: 'battleship',
     title: 'Battleship',
     tagline: 'Position your 5-ship fleet and sink the enemy armada.',
-    theme: 'light',
-    accentClass: 'text-sky-700',
-    buttonClass: 'bg-sky-700 text-white hover:bg-sky-800',
+    theme: 'dark',
+    accentClass: 'text-sky-400',
+    buttonClass: 'bg-sky-500 text-slate-950 hover:bg-sky-400',
     steps: [
       {
         label: 'Deploy Fleet',
@@ -298,9 +298,9 @@ export const HOW_TO_PLAY_GUIDES: Record<HowToPlayGameId, HowToPlayGuide> = {
     id: 'connect4',
     title: 'Connect 4',
     tagline: 'Drop discs and line up four in a row to win.',
-    theme: 'light',
-    accentClass: 'text-blue-700',
-    buttonClass: 'bg-blue-700 text-white hover:bg-blue-800',
+    theme: 'dark',
+    accentClass: 'text-blue-400',
+    buttonClass: 'bg-blue-500 text-white hover:bg-blue-400',
     steps: [
       {
         label: 'Drop a Disc',
@@ -321,10 +321,10 @@ export const HOW_TO_PLAY_GUIDES: Record<HowToPlayGameId, HowToPlayGuide> = {
   minigolf: {
     id: 'minigolf',
     title: 'Mini Golf',
-    tagline: 'Conquer 9 handcrafted daylight holes in the fewest strokes.',
-    theme: 'light',
-    accentClass: 'text-emerald-700',
-    buttonClass: 'bg-emerald-600 text-white hover:bg-emerald-700',
+    tagline: 'Conquer 9 handcrafted holes in the fewest strokes.',
+    theme: 'dark',
+    accentClass: 'text-emerald-400',
+    buttonClass: 'bg-emerald-500 text-slate-950 hover:bg-emerald-400',
     steps: [
       {
         label: 'Aim & Putt',

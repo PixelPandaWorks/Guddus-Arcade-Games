@@ -737,19 +737,19 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
           {BS_COL_LABELS.map((label) => (
             <div
               key={label}
-              className="text-center text-[11px] font-bold font-mono-tabular text-slate-500"
+              className="text-center text-[11px] font-bold font-mono-tabular text-slate-400"
             >
               {label}
             </div>
           ))}
         </div>
 
-        {/* 10x10 Ocean Grid */}
-        <div className="bg-sky-700 p-1.5 rounded-xl shadow-sm border border-sky-800/40">
+        {/* 10x10 Naval Ocean Grid */}
+        <div className="bg-[#0b1f36] p-1.5 rounded-xl shadow-lg border border-sky-400/25">
           <div className="space-y-0.5">
             {Array.from({ length: BS_GRID_SIZE }).map((_, r) => (
               <div key={r} className="grid grid-cols-11 gap-0.5 items-center">
-                <div className="text-right pr-1 text-[11px] font-bold font-mono-tabular text-sky-100">
+                <div className="text-right pr-1 text-[11px] font-bold font-mono-tabular text-sky-300/80">
                   {r + 1}
                 </div>
                 {Array.from({ length: BS_GRID_SIZE }).map((__, c) => {
@@ -760,27 +760,28 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                   const isPreview = kind === 'setup' && previewCells.cells.has(key);
                   const isPending = pendingKey === key;
 
-                  let bgClass = 'bg-sky-100 hover:bg-sky-200/90';
+                  let bgClass = 'bg-[#103052] hover:bg-[#174473]';
                   if (kind === 'setup') {
                     if (isPreview) {
-                      bgClass = previewCells.valid ? 'bg-emerald-400' : 'bg-red-400';
+                      bgClass = previewCells.valid ? 'bg-emerald-500/85' : 'bg-red-500/85';
                     } else if (ship) {
                       bgClass =
                         ship.id === selectedShipId
-                          ? 'bg-slate-700 ring-1 ring-amber-300'
-                          : 'bg-slate-600';
+                          ? 'bg-slate-300 ring-2 ring-amber-400'
+                          : 'bg-slate-400/90';
                     }
                   } else if (kind === 'fleet') {
-                    if (isSunk) bgClass = 'bg-red-200';
-                    else if (ship) bgClass = 'bg-slate-600';
-                    else bgClass = 'bg-sky-100';
+                    if (isSunk) bgClass = 'bg-red-950/90 ring-1 ring-red-500/40';
+                    else if (ship) bgClass = 'bg-slate-400/90';
+                    else if (shot === 'miss') bgClass = 'bg-[#0b233d]';
+                    else bgClass = 'bg-[#103052]';
                   } else {
                     // radar
-                    if (isSunk) bgClass = 'bg-red-200';
-                    else if (ship && !shot) bgClass = 'bg-slate-500/70'; // Post-game unhit enemy reveal
-                    else if (shot === 'hit') bgClass = 'bg-red-100';
-                    else if (shot === 'miss') bgClass = 'bg-sky-200/80';
-                    else bgClass = disabled ? 'bg-sky-100' : 'bg-sky-100 hover:bg-sky-200 cursor-pointer';
+                    if (isSunk) bgClass = 'bg-red-950/90 ring-1 ring-red-500/40';
+                    else if (ship && !shot) bgClass = 'bg-slate-500/75'; // Post-game unhit enemy reveal
+                    else if (shot === 'hit') bgClass = 'bg-red-900/55';
+                    else if (shot === 'miss') bgClass = 'bg-[#0b233d]';
+                    else bgClass = disabled ? 'bg-[#103052]' : 'bg-[#103052] hover:bg-[#18487a] cursor-pointer';
                   }
 
                   const clickable =
@@ -800,16 +801,16 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                     >
                       {shot === 'hit' && (
                         <span
-                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shadow-xs border border-red-900/30 ${
-                            isSunk ? 'bg-red-700' : 'bg-red-600'
+                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shadow-sm border border-red-200/70 ${
+                            isSunk ? 'bg-red-600' : 'bg-red-500'
                           }`}
                         />
                       )}
                       {shot === 'miss' && (
-                        <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white border border-sky-400 shadow-xs" />
+                        <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-slate-100 border border-sky-300/60 shadow-xs" />
                       )}
                       {isPending && (
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
                       )}
                     </button>
                   );
@@ -827,11 +828,11 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
     const allPlaced = draftFleet.length === FLEET_TEMPLATES.length;
 
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6 space-y-5">
+      <div className="bg-[#13161d] border border-white/10 rounded-2xl shadow-xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">{title}</h2>
-            <p className="text-xs text-slate-500">{subtitle}</p>
+            <h2 className="text-base sm:text-lg font-bold text-white">{title}</h2>
+            <p className="text-xs text-slate-400">{subtitle}</p>
           </div>
           {!waitingForOther && (
             <div className="flex items-center gap-2">
@@ -841,7 +842,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                   audio.playClick();
                   setOrientation((o) => (o === 'H' ? 'V' : 'H'));
                 }}
-                className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3 rounded-xl bg-[#1a1f2b] border border-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCw size={14} />
                 <span>{orientation === 'H' ? 'Horizontal' : 'Vertical'}</span>
@@ -852,7 +853,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                   audio.playClick();
                   setDraftFleet(generateRandomFleet());
                 }}
-                className="h-9 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Shuffle size={14} />
                 <span>Randomize</span>
@@ -864,7 +865,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                   setDraftFleet([]);
                   setSelectedShipId(FLEET_TEMPLATES[0].id);
                 }}
-                className="h-9 w-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer"
+                className="h-9 w-9 rounded-xl bg-[#1a1f2b] border border-white/10 hover:bg-white/15 text-slate-300 flex items-center justify-center cursor-pointer"
                 aria-label="Clear fleet"
               >
                 <Trash2 size={14} />
@@ -875,16 +876,16 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
 
         {waitingForOther ? (
           <div className="py-10 text-center space-y-2">
-            <Shield size={32} className="mx-auto text-sky-600" />
-            <p className="text-base font-bold text-slate-900">Your Fleet is Locked</p>
-            <p className="text-xs text-slate-500">Waiting for your opponent to finish placing their 5 ships...</p>
+            <Shield size={32} className="mx-auto text-sky-400" />
+            <p className="text-base font-bold text-white">Your Fleet is Locked</p>
+            <p className="text-xs text-slate-400">Waiting for your opponent to finish placing their 5 ships...</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-[1fr_220px] gap-5 items-start">
             {renderGrid('setup', draftFleet, {}, [], handlePlaceDraftShip)}
 
             <div className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Select Ship (Press R to Rotate)
               </p>
               <div className="space-y-2">
@@ -901,27 +902,27 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                       }}
                       className={`w-full px-3 py-2.5 rounded-xl border text-left flex items-center justify-between transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-sky-50 border-sky-400 text-slate-900'
-                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-sky-500/15 border-sky-400/50 text-white'
+                          : 'bg-[#0a0c10] border-white/10 text-slate-300 hover:bg-white/5'
                       }`}
                     >
                       <div>
                         <div className="text-xs font-bold flex items-center gap-1.5">
                           <span>{t.name}</span>
-                          {isPlaced && <Check size={13} className="text-emerald-600" />}
+                          {isPlaced && <Check size={13} className="text-emerald-400" />}
                         </div>
                         <div className="flex gap-1 mt-1">
                           {Array.from({ length: t.size }).map((_, i) => (
                             <span
                               key={i}
                               className={`w-3.5 h-2 rounded-[2px] ${
-                                isPlaced ? 'bg-slate-600' : 'bg-slate-300'
+                                isPlaced ? 'bg-sky-400' : 'bg-slate-700'
                               }`}
                             />
                           ))}
                         </div>
                       </div>
-                      <span className="font-mono-tabular text-xs font-semibold text-slate-500">
+                      <span className="font-mono-tabular text-xs font-semibold text-slate-400">
                         {t.size}
                       </span>
                     </button>
@@ -933,7 +934,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                 type="button"
                 disabled={!allPlaced || onlineBusy}
                 onClick={onConfirm}
-                className="w-full h-11 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-45 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full h-11 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-45 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Anchor size={16} />
                 <span>{onlineBusy ? 'Locking...' : confirmText}</span>
@@ -946,15 +947,15 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
   };
 
   return (
-    <div className="w-full h-full bg-[#F4F6F9] text-slate-900 font-tabletop overflow-y-auto select-none">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-12">
+    <div className="w-full h-full bg-[#0a0a0c] text-white font-tabletop overflow-y-auto select-none">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-16">
         {/* Top Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-3 pb-4 pr-14 border-b border-slate-200/90">
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-4 pr-14 border-b border-white/10">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
               Battleship
             </h1>
-            <p className="text-xs font-medium text-slate-500 font-mono-tabular">
+            <p className="text-xs font-medium text-slate-400 font-mono-tabular">
               10×10 Naval Chart · 5-Ship Fleet · {mode === 'online' ? 'Online' : mode === 'ai' ? 'vs. Computer' : 'Pass & Play'}
             </p>
           </div>
@@ -962,7 +963,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
             type="button"
             onClick={toggleMute}
             aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-            className="h-9 w-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+            className="h-9 w-9 rounded-xl bg-[#13161d] border border-white/10 hover:bg-white/10 text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
           >
             {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
@@ -970,12 +971,12 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
 
         {/* Mode Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <div className="inline-flex bg-slate-200/80 p-1 rounded-xl gap-1">
+          <div className="inline-flex bg-[#13161d] border border-white/10 p-1 rounded-xl gap-1">
             <button
               type="button"
               onClick={() => handleModeChange('pass')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'pass' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'pass' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Users size={14} />
@@ -985,7 +986,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
               type="button"
               onClick={() => handleModeChange('ai')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'ai' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'ai' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Cpu size={14} />
@@ -995,7 +996,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
               type="button"
               onClick={() => handleModeChange('online')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'online' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'online' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Wifi size={14} />
@@ -1008,8 +1009,8 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
         {mode === 'online' && !roomId ? (
           <div className="max-w-xl mx-auto mt-2">
             <DaylightOnlinePanel
-              accentBgClass="bg-sky-700 text-white"
-              accentHoverClass="hover:bg-sky-800"
+              accentBgClass="bg-sky-500 text-slate-950"
+              accentHoverClass="hover:bg-sky-400"
               alias={alias}
               onAliasChange={setAlias}
               initialJoinCode={initialJoinId}
@@ -1033,7 +1034,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                       setOnlineDoc(null);
                       setMyOnlineFleet(null);
                     }}
-                    className="text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer"
+                    className="text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5 cursor-pointer"
                   >
                     <LogOut size={13} />
                     <span>Leave Room</span>
@@ -1044,11 +1045,11 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
 
             {/* Online Waiting for Opponent */}
             {isOnlineActive && onlineDoc.status === 'waiting' && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-2 shadow-xs">
-                <Anchor size={34} className="mx-auto text-sky-600" />
-                <h2 className="text-lg font-bold text-slate-900">Waiting for Opponent</h2>
-                <p className="text-sm text-slate-500">
-                  Share Room Code <span className="font-mono-tabular font-bold text-slate-900">{roomId}</span> or the invite link above to start placing fleets.
+              <div className="bg-[#13161d] border border-white/10 rounded-2xl p-10 text-center space-y-2 shadow-xl">
+                <Anchor size={34} className="mx-auto text-sky-400" />
+                <h2 className="text-lg font-bold text-white">Waiting for Opponent</h2>
+                <p className="text-sm text-slate-400">
+                  Share Room Code <span className="font-mono-tabular font-bold text-white">{roomId}</span> or the invite link above to start placing fleets.
                 </p>
               </div>
             )}
@@ -1085,14 +1086,14 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
 
             {/* Pass & Play Privacy Handoff Curtain */}
             {!isOnlineActive && (offlineStage === 'handoff_p2_setup' || offlineStage === 'handoff_turn') && (
-              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-8 sm:p-12 text-center max-w-lg mx-auto space-y-4">
-                <Eye size={34} className="mx-auto text-sky-700" />
-                <h2 className="text-xl font-extrabold text-slate-900">
+              <div className="bg-[#13161d] border border-white/10 rounded-2xl shadow-xl p-8 sm:p-12 text-center max-w-lg mx-auto space-y-4">
+                <Eye size={34} className="mx-auto text-sky-400" />
+                <h2 className="text-xl font-extrabold text-white">
                   {offlineStage === 'handoff_p2_setup'
                     ? 'Pass Device to Player 2'
                     : `Pass Device to Player ${offlineTurn}`}
                 </h2>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-slate-300">
                   {offlineStage === 'handoff_p2_setup'
                     ? 'Player 1’s ships are hidden. Tap below when Player 2 is ready to place their fleet.'
                     : offlineEvent}
@@ -1103,7 +1104,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                     audio.playClick();
                     setOfflineStage(offlineStage === 'handoff_p2_setup' ? 'setup_p2' : 'playing');
                   }}
-                  className="h-11 px-6 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-sm font-semibold transition-colors cursor-pointer"
+                  className="h-11 px-6 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-bold transition-colors cursor-pointer"
                 >
                   {offlineStage === 'handoff_p2_setup' ? 'Ready — Place Player 2 Fleet' : `I'm Player ${offlineTurn} — Show My Radar`}
                 </button>
@@ -1115,26 +1116,26 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
               (!isOnlineActive && (offlineStage === 'playing' || offlineStage === 'finished'))) && (
               <div className="space-y-4">
                 {/* Compact Tactical HUD Strip */}
-                <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
+                <div className="bg-[#13161d] border border-white/10 rounded-2xl px-4 py-3.5 shadow-lg flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="text-sm sm:text-base font-bold text-slate-900">{battleView.turnLabel}</div>
-                    <div className="text-xs text-slate-500 mt-0.5">{battleView.bannerText}</div>
+                    <div className="text-sm sm:text-base font-bold text-white">{battleView.turnLabel}</div>
+                    <div className="text-xs text-slate-400 mt-0.5">{battleView.bannerText}</div>
                   </div>
-                  <div className="text-xs font-mono-tabular font-semibold text-slate-600">
-                    Enemy Ships Left: <span className="text-red-600 font-bold">{5 - battleView.enemySunk.length}/5</span>
+                  <div className="text-xs font-mono-tabular font-semibold text-slate-300">
+                    Enemy Ships Left: <span className="text-red-400 font-bold">{5 - battleView.enemySunk.length}/5</span>
                     {' · '}
-                    Your Ships Left: <span className="text-sky-700 font-bold">{5 - battleView.mySunk.length}/5</span>
+                    Your Ships Left: <span className="text-sky-400 font-bold">{5 - battleView.mySunk.length}/5</span>
                   </div>
                 </div>
 
                 {/* Mobile Board Switcher */}
                 <div className="flex lg:hidden justify-center">
-                  <div className="inline-flex bg-slate-200/80 p-1 rounded-xl gap-1">
+                  <div className="inline-flex bg-[#13161d] border border-white/10 p-1 rounded-xl gap-1">
                     <button
                       type="button"
                       onClick={() => setMobileBoardTab('radar')}
                       className={`h-9 px-4 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
-                        mobileBoardTab === 'radar' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                        mobileBoardTab === 'radar' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       <Crosshair size={14} />
@@ -1144,7 +1145,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                       type="button"
                       onClick={() => setMobileBoardTab('fleet')}
                       className={`h-9 px-4 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
-                        mobileBoardTab === 'fleet' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                        mobileBoardTab === 'fleet' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       <Shield size={14} />
@@ -1157,16 +1158,16 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                   {/* Enemy Radar */}
                   <div
-                    className={`bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3 ${
+                    className={`bg-[#13161d] border border-white/10 rounded-2xl p-4 shadow-xl space-y-3 ${
                       mobileBoardTab !== 'radar' ? 'hidden lg:block' : ''
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                        <Crosshair size={15} className="text-red-600" />
+                      <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                        <Crosshair size={15} className="text-red-400" />
                         <span>Enemy Radar</span>
                       </h3>
-                      <span className="text-xs text-slate-500 font-mono-tabular">
+                      <span className="text-xs text-slate-400 font-mono-tabular">
                         {battleView.canFire ? 'Tap to fire' : battleView.isFinished ? 'Fleet revealed' : 'Standby'}
                       </span>
                     </div>
@@ -1182,13 +1183,13 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                     )}
 
                     {/* Enemy Fleet Remaining Strip */}
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-slate-600">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-slate-400">
                       {FLEET_TEMPLATES.map((t) => {
                         const sunk = battleView.enemySunk.some((s) => s.id === t.id);
                         return (
                           <span
                             key={t.id}
-                            className={`font-medium ${sunk ? 'line-through text-red-600 font-semibold' : 'text-slate-600'}`}
+                            className={`font-medium ${sunk ? 'line-through text-red-400 font-semibold' : 'text-slate-400'}`}
                           >
                             {t.name} ({t.size})
                           </span>
@@ -1199,16 +1200,16 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
 
                   {/* Your Fleet */}
                   <div
-                    className={`bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3 ${
+                    className={`bg-[#13161d] border border-white/10 rounded-2xl p-4 shadow-xl space-y-3 ${
                       mobileBoardTab !== 'fleet' ? 'hidden lg:block' : ''
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                        <Shield size={15} className="text-sky-700" />
+                      <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                        <Shield size={15} className="text-sky-400" />
                         <span>Your Fleet</span>
                       </h3>
-                      <span className="text-xs text-slate-500 font-mono-tabular">
+                      <span className="text-xs text-slate-400 font-mono-tabular">
                         Red = Hit · White = Miss
                       </span>
                     </div>
@@ -1222,13 +1223,13 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                       true
                     )}
 
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-slate-600">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-slate-400">
                       {FLEET_TEMPLATES.map((t) => {
                         const sunk = battleView.mySunk.some((s) => s.id === t.id);
                         return (
                           <span
                             key={t.id}
-                            className={`font-medium ${sunk ? 'line-through text-red-600 font-semibold' : 'text-slate-600'}`}
+                            className={`font-medium ${sunk ? 'line-through text-red-400 font-semibold' : 'text-slate-400'}`}
                           >
                             {t.name} ({t.size})
                           </span>
@@ -1245,7 +1246,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                       <button
                         type="button"
                         onClick={handleOnlineRematch}
-                        className="h-11 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                        className="h-11 px-6 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
                       >
                         <RotateCcw size={15} />
                         <span>Play Again (New Fleets)</span>
@@ -1258,7 +1259,7 @@ export default function BattleshipGame({ initialJoinId }: BattleshipGameProps) {
                         audio.playClick();
                         resetOffline();
                       }}
-                      className="h-11 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                      className="h-11 px-6 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
                     >
                       <RotateCcw size={15} />
                       <span>{offlineStage === 'finished' ? 'Play New Battle' : 'Restart Battle'}</span>

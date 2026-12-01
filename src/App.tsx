@@ -91,7 +91,7 @@ export default function App() {
   const renderGameShell = (
     gameId: Exclude<ActiveGameId, 'menu'>,
     bgClass: string,
-    exitVariant: 'dark' | 'umbra' | 'daylight',
+    exitVariant: 'dark' | 'umbra' | 'tabletop',
     content: ReactNode
   ) => {
     const hasGuide = isHowToPlayGame(gameId);
@@ -102,8 +102,8 @@ export default function App() {
         <button
           onClick={() => setActiveGame('menu')}
           className={
-            exitVariant === 'daylight'
-              ? 'absolute top-6 right-5 z-50 text-slate-500 hover:text-slate-900 text-xs font-semibold tracking-[0.18em] transition-colors cursor-pointer'
+            exitVariant === 'tabletop'
+              ? 'absolute top-6 right-5 z-50 text-white/55 hover:text-white text-xs font-semibold tracking-[0.18em] transition-colors cursor-pointer'
               : exitVariant === 'umbra'
                 ? 'absolute top-8 right-8 z-50 text-black/50 hover:text-black text-xs tracking-[0.2em] transition-colors cursor-pointer'
                 : 'absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors cursor-pointer'
@@ -117,8 +117,8 @@ export default function App() {
             theme={guideTheme}
             onClick={() => setHowToPlayOpen(true)}
             className={
-              exitVariant === 'daylight'
-                ? 'fixed bottom-4 right-4 bg-white/95 border border-slate-200 shadow-sm px-3 h-9 rounded-xl hover:bg-slate-50'
+              exitVariant === 'tabletop'
+                ? 'fixed bottom-4 right-4 bg-[#13161d]/95 border border-white/15 shadow-lg px-3.5 h-9 rounded-xl hover:bg-[#1b202b]'
                 : 'absolute top-8 right-24'
             }
           />
@@ -150,10 +150,10 @@ export default function App() {
   if (activeGame === 'ludo') return renderGameShell('ludo', 'bg-[#0a0a0c]', 'dark', <LudoGame initialJoinId={joinId} />);
   if (activeGame === 'chess') return renderGameShell('chess', 'bg-[#0a0a0c]', 'dark', <ChessGame initialJoinId={joinId} />);
   if (activeGame === 'mrwhite') return renderGameShell('mrwhite', 'bg-[#08080b]', 'dark', <MrWhiteGame initialJoinId={joinId} />);
-  if (activeGame === 'battleship') return renderGameShell('battleship', 'bg-[#F4F6F9]', 'daylight', <BattleshipGame initialJoinId={joinId} />);
-  if (activeGame === 'connect4') return renderGameShell('connect4', 'bg-[#F4F6F9]', 'daylight', <Connect4Game initialJoinId={joinId} />);
-  if (activeGame === 'xo') return renderGameShell('xo', 'bg-[#F4F6F9]', 'daylight', <XOGame initialJoinId={joinId} />);
-  if (activeGame === 'minigolf') return renderGameShell('minigolf', 'bg-[#F4F6F9]', 'daylight', <MiniGolfGame initialJoinId={joinId} />);
+  if (activeGame === 'battleship') return renderGameShell('battleship', 'bg-[#0a0a0c]', 'tabletop', <BattleshipGame initialJoinId={joinId} />);
+  if (activeGame === 'connect4') return renderGameShell('connect4', 'bg-[#0a0a0c]', 'tabletop', <Connect4Game initialJoinId={joinId} />);
+  if (activeGame === 'xo') return renderGameShell('xo', 'bg-[#0a0a0c]', 'tabletop', <XOGame initialJoinId={joinId} />);
+  if (activeGame === 'minigolf') return renderGameShell('minigolf', 'bg-[#0a0a0c]', 'tabletop', <MiniGolfGame initialJoinId={joinId} />);
 
   return (
     <div className="w-full h-screen bg-black font-sans text-white select-none overflow-x-hidden overflow-y-auto">

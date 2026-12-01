@@ -85,8 +85,8 @@ interface DaylightOnlinePanelProps {
 }
 
 export const DaylightOnlinePanel: React.FC<DaylightOnlinePanelProps> = ({
-  accentBgClass = 'bg-slate-900 text-white',
-  accentHoverClass = 'hover:bg-slate-800',
+  accentBgClass = 'bg-white text-slate-950',
+  accentHoverClass = 'hover:bg-slate-200',
   alias,
   onAliasChange,
   initialJoinCode,
@@ -118,17 +118,17 @@ export const DaylightOnlinePanel: React.FC<DaylightOnlinePanelProps> = ({
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 sm:p-6 space-y-5">
-      <div className="flex items-center gap-2.5 text-slate-900">
-        <Wifi size={18} className="text-sky-600 shrink-0" />
+    <div className="bg-[#13161d] border border-white/10 rounded-2xl shadow-xl p-5 sm:p-6 space-y-5">
+      <div className="flex items-center gap-2.5 text-white">
+        <Wifi size={18} className="text-sky-400 shrink-0" />
         <div>
           <h2 className="text-base font-bold leading-tight">Online Multiplayer Room</h2>
-          <p className="text-xs text-slate-500">Create a private 6-digit room or join with a friend&apos;s code.</p>
+          <p className="text-xs text-slate-400">Create a private 6-digit room or join with a friend&apos;s code.</p>
         </div>
       </div>
 
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
           Your Display Name
         </label>
         <input
@@ -137,7 +137,7 @@ export const DaylightOnlinePanel: React.FC<DaylightOnlinePanelProps> = ({
           onChange={(e) => onAliasChange(e.target.value.slice(0, 24))}
           placeholder="Enter your name"
           maxLength={24}
-          className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
+          className="w-full h-11 px-3.5 rounded-xl bg-[#0a0c10] border border-white/15 text-white placeholder:text-slate-500 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-400/35 focus:border-sky-400 transition-colors"
         />
       </div>
 
@@ -163,12 +163,12 @@ export const DaylightOnlinePanel: React.FC<DaylightOnlinePanelProps> = ({
             onChange={(e) => setJoinCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="6-digit code"
             maxLength={6}
-            className="flex-1 min-w-0 h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm font-mono-tabular tracking-widest focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+            className="flex-1 min-w-0 h-11 px-3.5 rounded-xl bg-[#0a0c10] border border-white/15 text-white placeholder:text-slate-500 text-sm font-mono-tabular tracking-widest focus:outline-none focus:ring-2 focus:ring-sky-400/35 focus:border-sky-400"
           />
           <button
             type="submit"
             disabled={busy || joinCode.trim().length < 4}
-            className="h-11 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-sm flex items-center gap-1.5 transition-colors disabled:opacity-45 cursor-pointer shrink-0"
+            className="h-11 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer shrink-0"
           >
             <span>Join</span>
             <ArrowRight size={15} />
@@ -177,7 +177,7 @@ export const DaylightOnlinePanel: React.FC<DaylightOnlinePanelProps> = ({
       </div>
 
       {error && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+        <div className="px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-400/30 text-red-300 text-xs font-medium">
           {error}
         </div>
       )}
@@ -216,26 +216,26 @@ export const RoomCodeBar: React.FC<RoomCodeBarProps> = ({ roomId, gameKey }) => 
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-xl bg-[#13161d] border border-white/10">
       <div className="flex items-center gap-2.5">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Room Code</span>
-        <span className="font-mono-tabular text-lg font-bold tracking-[0.2em] text-slate-900">{roomId}</span>
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Room Code</span>
+        <span className="font-mono-tabular text-lg font-bold tracking-[0.2em] text-white">{roomId}</span>
       </div>
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={copyCode}
-          className="h-9 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="h-9 px-3 rounded-lg bg-white/10 border border-white/15 hover:bg-white/20 text-slate-100 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
-          {copiedCode ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+          {copiedCode ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
           <span>{copiedCode ? 'Copied' : 'Copy Code'}</span>
         </button>
         <button
           type="button"
           onClick={copyInviteLink}
-          className="h-9 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="h-9 px-3 rounded-lg bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
-          {copiedLink ? <Check size={14} className="text-emerald-400" /> : <Link2 size={14} />}
+          {copiedLink ? <Check size={14} className="text-emerald-600" /> : <Link2 size={14} />}
           <span>{copiedLink ? 'Link Copied' : 'Invite Link'}</span>
         </button>
       </div>

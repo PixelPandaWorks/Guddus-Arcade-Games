@@ -775,12 +775,12 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
           ctx.save();
           ctx.scale(dpr, dpr);
 
-          // 1. Sunlit rough turf surround
-          ctx.fillStyle = '#15803D';
+          // 1. Deep lush rough turf surround
+          ctx.fillStyle = '#0f3a23';
           ctx.fillRect(0, 0, COURSE_WIDTH, COURSE_HEIGHT);
 
           // Subtle diagonal mower pattern on surround
-          ctx.fillStyle = 'rgba(255,255,255,0.035)';
+          ctx.fillStyle = 'rgba(255,255,255,0.03)';
           for (let x = -COURSE_HEIGHT; x < COURSE_WIDTH + COURSE_HEIGHT; x += 48) {
             ctx.beginPath();
             ctx.moveTo(x, 0);
@@ -794,51 +794,51 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
           // 2. Outer cedar wooden border frame
           const b = hole.bounds;
           const framePad = 14;
-          ctx.fillStyle = '#78350F';
+          ctx.fillStyle = '#5c280b';
           ctx.beginPath();
           ctx.roundRect(b.x - framePad, b.y - framePad, b.w + framePad * 2, b.h + framePad * 2, 16);
           ctx.fill();
 
-          ctx.fillStyle = '#B45309';
+          ctx.fillStyle = '#92400E';
           ctx.beginPath();
           ctx.roundRect(b.x - 10, b.y - 10, b.w + 20, b.h + 20, 12);
           ctx.fill();
 
-          // 3. Manicured bright daylight fairway grass with alternating mower stripes
+          // 3. Classic manicured fairway grass with alternating mower stripes
           ctx.save();
           ctx.beginPath();
           ctx.roundRect(b.x, b.y, b.w, b.h, 6);
           ctx.clip();
 
-          ctx.fillStyle = '#22C55E';
+          ctx.fillStyle = '#18803d';
           ctx.fillRect(b.x, b.y, b.w, b.h);
 
           const stripeW = 36;
-          ctx.fillStyle = '#16A34A';
+          ctx.fillStyle = '#146b33';
           for (let sx = b.x; sx < b.x + b.w; sx += stripeW * 2) {
             ctx.fillRect(sx, b.y, stripeW, b.h);
           }
 
-          // 4. Golden Sand Bunkers
+          // 4. Warm Sand Bunkers
           for (const s of hole.sand) {
-            ctx.fillStyle = '#FDE68A';
+            ctx.fillStyle = '#d4a94e';
             ctx.beginPath();
             ctx.roundRect(s.x, s.y, s.w, s.h, 14);
             ctx.fill();
-            ctx.strokeStyle = '#D97706';
+            ctx.strokeStyle = '#92400e';
             ctx.lineWidth = 2;
             ctx.stroke();
           }
 
-          // 5. Sky-blue Water Hazards
+          // 5. Water Hazards
           for (const w of hole.water) {
-            ctx.fillStyle = '#38BDF8';
+            ctx.fillStyle = '#0284c7';
             ctx.fillRect(w.x, w.y, w.w, w.h);
-            ctx.strokeStyle = '#0284C7';
+            ctx.strokeStyle = '#0369a1';
             ctx.lineWidth = 3;
             ctx.strokeRect(w.x, w.y, w.w, w.h);
             // Soft water ripple lines
-            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.strokeStyle = 'rgba(224,242,254,0.4)';
             ctx.lineWidth = 1.5;
             const waveShift = (courseTimeRef.current * 14) % 36;
             for (let wy = w.y + 18; wy < w.y + w.h - 10; wy += 24) {
@@ -1118,15 +1118,15 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     : 1;
 
   return (
-    <div className="w-full h-full bg-[#F4F6F9] text-slate-900 font-tabletop overflow-y-auto select-none">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-12">
+    <div className="w-full h-full bg-[#0a0a0c] text-white font-tabletop overflow-y-auto select-none">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-16">
         {/* Top Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-3 pb-4 pr-14 border-b border-slate-200/90">
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-4 pr-14 border-b border-white/10">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
               Mini Golf
             </h1>
-            <p className="text-xs font-medium text-slate-500 font-mono-tabular">
+            <p className="text-xs font-medium text-slate-400 font-mono-tabular">
               9-Hole Classic Course · Par {TOTAL_COURSE_PAR} · {mode === 'online' ? 'Online' : mode === 'ai' ? 'vs. Computer' : 'Pass & Play'}
             </p>
           </div>
@@ -1138,7 +1138,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                   audio.playClick();
                   setShowScorecard((s) => !s);
                 }}
-                className="h-9 px-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3 rounded-xl bg-[#13161d] border border-white/10 hover:bg-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Scorecard</span>
                 {showScorecard ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -1148,7 +1148,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
               type="button"
               onClick={toggleMute}
               aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-              className="h-9 w-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+              className="h-9 w-9 rounded-xl bg-[#13161d] border border-white/10 hover:bg-white/10 text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
             >
               {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
             </button>
@@ -1157,12 +1157,12 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
 
         {/* Mode Selector */}
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <div className="inline-flex bg-slate-200/80 p-1 rounded-xl gap-1">
+          <div className="inline-flex bg-[#13161d] border border-white/10 p-1 rounded-xl gap-1">
             <button
               type="button"
               onClick={() => handleModeChange('pass')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'pass' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'pass' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Users size={14} />
@@ -1172,7 +1172,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
               type="button"
               onClick={() => handleModeChange('ai')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'ai' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'ai' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Cpu size={14} />
@@ -1182,7 +1182,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
               type="button"
               onClick={() => handleModeChange('online')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'online' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'online' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Wifi size={14} />
@@ -1193,13 +1193,13 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
 
         {/* OFFLINE LOBBY SETUP (2 to 4 players) */}
         {mode !== 'online' && !offlineStarted && (
-          <div className="max-w-xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-sm p-5 sm:p-6 space-y-5">
+          <div className="max-w-xl mx-auto bg-[#13161d] border border-white/10 rounded-2xl shadow-xl p-5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-slate-900">9-Hole Tee Sheet (2–4 Players)</h2>
-                <p className="text-xs text-slate-500">Mix local Pass &amp; Play friends and Computer golfers.</p>
+                <h2 className="text-base font-bold text-white">9-Hole Tee Sheet (2–4 Players)</h2>
+                <p className="text-xs text-slate-400">Mix local Pass &amp; Play friends and Computer golfers.</p>
               </div>
-              <span className="font-mono-tabular text-xs font-bold text-emerald-700">
+              <span className="font-mono-tabular text-xs font-bold text-emerald-400">
                 {offlinePlayers.length}/4 Golfers
               </span>
             </div>
@@ -1210,7 +1210,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                 return (
                   <div
                     key={p.id}
-                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#0a0c10] border border-white/10"
                   >
                     <span
                       className="w-5 h-5 rounded-full shrink-0 border-2"
@@ -1225,9 +1225,9 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                           prev.map((item) => (item.id === p.id ? { ...item, name: val } : item))
                         );
                       }}
-                      className="flex-1 min-w-0 bg-transparent text-sm font-semibold text-slate-900 focus:outline-none"
+                      className="flex-1 min-w-0 bg-transparent text-sm font-semibold text-white focus:outline-none"
                     />
-                    <span className="text-[11px] font-mono-tabular font-semibold text-slate-500">
+                    <span className="text-[11px] font-mono-tabular font-semibold text-slate-400">
                       {p.isBot ? 'CPU' : `P${idx + 1}`}
                     </span>
                     {offlinePlayers.length > 2 && (
@@ -1235,7 +1235,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                         type="button"
                         onClick={() => removeOfflinePlayer(p.id)}
                         aria-label={`Remove ${p.name}`}
-                        className="h-7 w-7 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
+                        className="h-7 w-7 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
                       >
                         <X size={14} />
                       </button>
@@ -1250,7 +1250,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                 <button
                   type="button"
                   onClick={() => addOfflinePlayer(false)}
-                  className="h-9 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="h-9 px-3.5 rounded-xl bg-[#1a1f2b] border border-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus size={14} />
                   <span>Add Human Golfer</span>
@@ -1258,7 +1258,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                 <button
                   type="button"
                   onClick={() => addOfflinePlayer(true)}
-                  className="h-9 px-3.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="h-9 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Cpu size={14} />
                   <span>Add CPU Golfer</span>
@@ -1269,7 +1269,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
             <button
               type="button"
               onClick={startOfflineCourse}
-              className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Flag size={16} />
               <span>Tee Off · Start 9-Hole Match</span>
@@ -1281,8 +1281,8 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
         {mode === 'online' && !roomId && (
           <div className="max-w-xl mx-auto mt-2">
             <DaylightOnlinePanel
-              accentBgClass="bg-emerald-600 text-white"
-              accentHoverClass="hover:bg-emerald-700"
+              accentBgClass="bg-emerald-500 text-slate-950"
+              accentHoverClass="hover:bg-emerald-400"
               alias={alias}
               onAliasChange={setAlias}
               initialJoinCode={initialJoinId}
@@ -1298,13 +1298,13 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
         {isOnlineActive && onlineDoc && onlineDoc.status === 'waiting' && (
           <div className="max-w-xl mx-auto space-y-4">
             <RoomCodeBar roomId={roomId!} gameKey="minigolf" />
-            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 sm:p-6 space-y-4">
+            <div className="bg-[#13161d] border border-white/10 rounded-2xl shadow-xl p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Course Lobby (2–4 Players)</h2>
-                  <p className="text-xs text-slate-500">Invite friends or add CPU golfers to fill the foursome.</p>
+                  <h2 className="text-base font-bold text-white">Course Lobby (2–4 Players)</h2>
+                  <p className="text-xs text-slate-400">Invite friends or add CPU golfers to fill the foursome.</p>
                 </div>
-                <span className="font-mono-tabular text-xs font-bold text-emerald-700">
+                <span className="font-mono-tabular text-xs font-bold text-emerald-400">
                   {onlineDoc.playerIds.length + onlineDoc.botIds.length}/4
                 </span>
               </div>
@@ -1315,18 +1315,18 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                   return (
                     <div
                       key={uid}
-                      className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                      className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0a0c10] border border-white/10"
                     >
                       <div className="flex items-center gap-2.5">
                         <span
                           className="w-4 h-4 rounded-full border-2"
                           style={{ backgroundColor: pal.fill, borderColor: pal.stroke }}
                         />
-                        <span className="text-sm font-semibold text-slate-900">
+                        <span className="text-sm font-semibold text-white">
                           {onlineDoc.playerNames[uid]}
                         </span>
                       </div>
-                      <span className="text-xs font-mono-tabular text-slate-500">
+                      <span className="text-xs font-mono-tabular text-slate-400">
                         {uid === onlineDoc.hostId ? 'Host' : 'Player'}
                       </span>
                     </div>
@@ -1337,24 +1337,24 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                   return (
                     <div
                       key={botId}
-                      className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-200/80"
+                      className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25"
                     >
                       <div className="flex items-center gap-2.5">
                         <span
                           className="w-4 h-4 rounded-full border-2"
                           style={{ backgroundColor: pal.fill, borderColor: pal.stroke }}
                         />
-                        <span className="text-sm font-semibold text-slate-900">
+                        <span className="text-sm font-semibold text-white">
                           {onlineDoc.botNames[botId]}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono-tabular text-emerald-700 font-semibold">CPU</span>
+                        <span className="text-xs font-mono-tabular text-emerald-400 font-semibold">CPU</span>
                         {onlineDoc.hostId === user?.uid && (
                           <button
                             type="button"
                             onClick={() => handleOnlineRemoveBot(botId)}
-                            className="h-6 w-6 rounded hover:bg-emerald-100 text-slate-600 flex items-center justify-center cursor-pointer"
+                            className="h-6 w-6 rounded hover:bg-emerald-500/20 text-slate-300 flex items-center justify-center cursor-pointer"
                           >
                             <X size={13} />
                           </button>
@@ -1371,7 +1371,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                     <button
                       type="button"
                       onClick={handleOnlineAddBot}
-                      className="h-10 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      className="h-10 px-4 rounded-xl bg-[#1a1f2b] border border-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                     >
                       <Cpu size={14} />
                       <span>Add CPU Golfer</span>
@@ -1381,14 +1381,14 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                     type="button"
                     disabled={onlineDoc.playerIds.length + onlineDoc.botIds.length < 2}
                     onClick={() => handleOnlineStartCourse(false)}
-                    className="flex-1 h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    className="flex-1 h-10 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 text-slate-950 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Play size={15} />
                     <span>Start 9-Hole Round</span>
                   </button>
                 </div>
               ) : (
-                <p className="text-xs text-center text-slate-500 pt-1">
+                <p className="text-xs text-center text-slate-400 pt-1">
                   Waiting for the host to start the match...
                 </p>
               )}
@@ -1401,7 +1401,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                     setRoomId(null);
                     setOnlineDoc(null);
                   }}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer"
+                  className="text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5 cursor-pointer"
                 >
                   <LogOut size={13} />
                   <span>Leave Room</span>
@@ -1416,7 +1416,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
           <div className="space-y-4">
             {isOnlineActive && roomId && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-mono-tabular font-semibold text-slate-500">
+                <span className="text-xs font-mono-tabular font-semibold text-slate-400">
                   Room {roomId}
                 </span>
                 <button
@@ -1426,7 +1426,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                     setRoomId(null);
                     setOnlineDoc(null);
                   }}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer"
+                  className="text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5 cursor-pointer"
                 >
                   <LogOut size={13} />
                   <span>Leave Room</span>
@@ -1435,16 +1435,16 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
             )}
 
             {/* Compact Top Course HUD */}
-            <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-[#13161d] border border-white/10 rounded-2xl px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-mono-tabular font-extrabold text-sm">
+                <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center font-mono-tabular font-extrabold text-sm">
                   #{currentHoleObj.number}
                 </div>
                 <div>
-                  <div className="text-sm sm:text-base font-extrabold text-slate-900">
+                  <div className="text-sm sm:text-base font-extrabold text-white">
                     {currentHoleObj.name}
                   </div>
-                  <div className="text-xs font-mono-tabular font-semibold text-slate-500">
+                  <div className="text-xs font-mono-tabular font-semibold text-slate-400">
                     Hole {currentHoleObj.number}/9 · Par {currentHoleObj.par} · Stroke {Math.min(MAX_STROKES_PER_HOLE, activeBallStrokes)}
                   </div>
                 </div>
@@ -1453,7 +1453,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
               {/* Player Turn & Power Strip */}
               <div className="flex flex-wrap items-center gap-3">
                 {activeTurnPlayer && (
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-100">
                     <span
                       className="w-3.5 h-3.5 rounded-full border-2 shrink-0"
                       style={{
@@ -1470,20 +1470,20 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
 
                 {/* Live Power Gauge */}
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Power
                   </span>
-                  <div className="w-24 h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                  <div className="w-24 h-2.5 rounded-full bg-[#0a0c10] border border-white/10 overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-75"
                       style={{
                         width: `${powerPct}%`,
                         backgroundColor:
-                          powerPct > 78 ? '#DC2626' : powerPct > 45 ? '#EAB308' : '#16A34A',
+                          powerPct > 78 ? '#EF4444' : powerPct > 45 ? '#FACC15' : '#22C55E',
                       }}
                     />
                   </div>
-                  <span className="w-8 text-right font-mono-tabular text-[11px] font-bold text-slate-700">
+                  <span className="w-8 text-right font-mono-tabular text-[11px] font-bold text-slate-200">
                     {powerPct}%
                   </span>
                 </div>
@@ -1492,24 +1492,24 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
 
             {/* Expandable 9-Hole Tabletop Scorecard */}
             {showScorecard && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs overflow-x-auto">
+              <div className="bg-[#13161d] border border-white/10 rounded-2xl p-4 shadow-xl overflow-x-auto">
                 <table className="w-full text-xs font-mono-tabular border-collapse">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-500">
+                    <tr className="border-b border-white/10 text-slate-400">
                       <th className="text-left py-2 pr-3 font-tabletop font-bold">Hole</th>
                       {MINI_GOLF_HOLES.map((h) => (
                         <th
                           key={h.number}
                           className={`px-2 py-2 text-center ${
-                            h.number - 1 === activeGame.holeIndex ? 'bg-emerald-50 text-emerald-800 rounded-t-md' : ''
+                            h.number - 1 === activeGame.holeIndex ? 'bg-emerald-500/20 text-emerald-300 rounded-t-md' : ''
                           }`}
                         >
                           {h.number}
                         </th>
                       ))}
-                      <th className="pl-3 py-2 text-right font-bold text-slate-900">Tot</th>
+                      <th className="pl-3 py-2 text-right font-bold text-white">Tot</th>
                     </tr>
-                    <tr className="border-b border-slate-200 text-slate-400">
+                    <tr className="border-b border-white/10 text-slate-500">
                       <td className="py-1.5 pr-3 font-tabletop font-semibold">Par</td>
                       {MINI_GOLF_HOLES.map((h) => (
                         <td key={h.number} className="px-2 py-1.5 text-center">
@@ -1526,8 +1526,8 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                       const completedPar = getPlayerCompletedPar(p.id);
                       const pal = PLAYER_BALL_PALETTE[p.colorIndex % 4];
                       return (
-                        <tr key={p.id} className="border-b border-slate-100 last:border-b-0">
-                          <td className="py-2 pr-3 font-tabletop font-bold text-slate-800 whitespace-nowrap">
+                        <tr key={p.id} className="border-b border-white/5 last:border-b-0">
+                          <td className="py-2 pr-3 font-tabletop font-bold text-slate-200 whitespace-nowrap">
                             <span className="inline-flex items-center gap-1.5">
                               <span
                                 className="w-2.5 h-2.5 rounded-full border"
@@ -1545,20 +1545,20 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                                 key={h.number}
                                 className={`px-2 py-2 text-center font-semibold ${
                                   isBirdie
-                                    ? 'text-emerald-700'
+                                    ? 'text-emerald-400'
                                     : isOver
-                                      ? 'text-red-600'
-                                      : 'text-slate-700'
+                                      ? 'text-red-400'
+                                      : 'text-slate-200'
                                 }`}
                               >
                                 {val ?? '–'}
                               </td>
                             );
                           })}
-                          <td className="pl-3 py-2 text-right font-extrabold text-slate-900 whitespace-nowrap">
+                          <td className="pl-3 py-2 text-right font-extrabold text-white whitespace-nowrap">
                             {tot}{' '}
                             {completedPar > 0 && (
-                              <span className="text-[11px] font-semibold text-slate-500">
+                              <span className="text-[11px] font-semibold text-slate-400">
                                 ({formatParDelta(tot, completedPar)})
                               </span>
                             )}
@@ -1571,9 +1571,9 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
               </div>
             )}
 
-            {/* Main 2D Daylight Golf Course Canvas */}
-            <div className="relative bg-white border border-slate-200 rounded-3xl p-2 sm:p-3 shadow-md">
-              <div className="relative w-full aspect-[5/3] rounded-2xl overflow-hidden bg-[#15803D]">
+            {/* Main 2D Golf Course Canvas */}
+            <div className="relative bg-[#13161d] border border-white/10 rounded-3xl p-2 sm:p-3 shadow-2xl">
+              <div className="relative w-full aspect-[5/3] rounded-2xl overflow-hidden bg-[#0f3a23]">
                 <canvas
                   ref={canvasRef}
                   onPointerDown={handlePointerDown}
@@ -1586,13 +1586,13 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
 
                 {/* Hole Summary Overlay */}
                 {activeGame.holeSummary && (
-                  <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4">
-                    <div className="bg-white border border-slate-200 rounded-2xl shadow-xl p-5 sm:p-6 max-w-md w-full space-y-4">
+                  <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
+                    <div className="bg-[#13161d] border border-white/15 rounded-2xl shadow-2xl p-5 sm:p-6 max-w-md w-full space-y-4">
                       <div className="text-center">
-                        <p className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-emerald-700">
+                        <p className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-emerald-400">
                           Hole {currentHoleObj.number} Complete · Par {currentHoleObj.par}
                         </p>
-                        <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">
+                        <h3 className="text-lg font-extrabold text-white mt-0.5">
                           {currentHoleObj.name}
                         </h3>
                       </div>
@@ -1604,18 +1604,18 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                           return (
                             <div
                               key={p.id}
-                              className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                              className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#0a0c10] border border-white/10"
                             >
                               <div className="flex items-center gap-2">
                                 <span
                                   className="w-3.5 h-3.5 rounded-full border"
                                   style={{ backgroundColor: pal.fill, borderColor: pal.stroke }}
                                 />
-                                <span className="text-sm font-bold text-slate-800">{p.name}</span>
+                                <span className="text-sm font-bold text-slate-100">{p.name}</span>
                               </div>
-                              <div className="font-mono-tabular text-sm font-bold text-slate-900">
+                              <div className="font-mono-tabular text-sm font-bold text-white">
                                 {holeScore}{' '}
-                                <span className="text-xs text-slate-500">
+                                <span className="text-xs text-slate-400">
                                   ({formatParDelta(holeScore, currentHoleObj.par)})
                                 </span>
                               </div>
@@ -1627,7 +1627,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                       <button
                         type="button"
                         onClick={handleAdvanceHole}
-                        className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+                        className="w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition-colors cursor-pointer"
                       >
                         Next Hole · #{currentHoleObj.number + 1} {MINI_GOLF_HOLES[currentHoleObj.number]?.name}
                       </button>
@@ -1638,7 +1638,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
 
               {/* Compact Instruction / Player Row Under Canvas */}
               <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-2.5">
-                <p className="text-xs font-medium text-slate-600">{statusBanner}</p>
+                <p className="text-xs font-medium text-slate-300">{statusBanner}</p>
                 <div className="flex flex-wrap items-center gap-3 text-xs font-mono-tabular">
                   {activeGame.players.map((p) => {
                     const b = activeGame.balls[p.id];
@@ -1648,7 +1648,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                       <span
                         key={p.id}
                         className={`inline-flex items-center gap-1.5 ${
-                          isTurn ? 'font-bold text-slate-900' : 'text-slate-500'
+                          isTurn ? 'font-bold text-white' : 'text-slate-400'
                         }`}
                       >
                         <span
@@ -1668,13 +1668,13 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
 
         {/* FINAL 9-HOLE PODIUM & SCORECARD */}
         {activeGame.isFinished && (
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8 space-y-6">
+          <div className="bg-[#13161d] border border-white/10 rounded-2xl shadow-xl p-6 sm:p-8 space-y-6">
             <div className="text-center space-y-2">
-              <Trophy size={38} className="mx-auto text-amber-500" />
-              <p className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-emerald-700">
+              <Trophy size={38} className="mx-auto text-amber-400" />
+              <p className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-emerald-400">
                 9-Hole Championship Complete
               </p>
-              <h2 className="text-2xl font-extrabold text-slate-900">
+              <h2 className="text-2xl font-extrabold text-white">
                 {activeGame.winnerIds
                   .map((id) => activeGame.players.find((p) => p.id === id)?.name || 'Winner')
                   .join(' & ')}{' '}
@@ -1686,15 +1686,15 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
             <div className="overflow-x-auto">
               <table className="w-full text-xs font-mono-tabular border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
+                  <tr className="border-b border-white/10 text-slate-400">
                     <th className="text-left py-2 pr-3 font-tabletop font-bold">Golfer</th>
                     {MINI_GOLF_HOLES.map((h) => (
                       <th key={h.number} className="px-2 py-2 text-center">
                         H{h.number}
                       </th>
                     ))}
-                    <th className="pl-3 py-2 text-right font-bold text-slate-900">Total</th>
-                    <th className="pl-3 py-2 text-right font-bold text-slate-900">vs Par</th>
+                    <th className="pl-3 py-2 text-right font-bold text-white">Total</th>
+                    <th className="pl-3 py-2 text-right font-bold text-white">vs Par</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1708,9 +1708,9 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                       return (
                         <tr
                           key={p.id}
-                          className={`border-b border-slate-100 ${isWinner ? 'bg-emerald-50/70' : ''}`}
+                          className={`border-b border-white/5 ${isWinner ? 'bg-emerald-500/15' : ''}`}
                         >
-                          <td className="py-2.5 pr-3 font-tabletop font-bold text-slate-900 whitespace-nowrap">
+                          <td className="py-2.5 pr-3 font-tabletop font-bold text-white whitespace-nowrap">
                             <span className="inline-flex items-center gap-2">
                               <span
                                 className="w-3 h-3 rounded-full border"
@@ -1720,12 +1720,12 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                             </span>
                           </td>
                           {MINI_GOLF_HOLES.map((h, idx) => (
-                            <td key={h.number} className="px-2 py-2.5 text-center text-slate-700">
+                            <td key={h.number} className="px-2 py-2.5 text-center text-slate-300">
                               {scores[idx] ?? '–'}
                             </td>
                           ))}
-                          <td className="pl-3 py-2.5 text-right font-extrabold text-slate-900">{tot}</td>
-                          <td className="pl-3 py-2.5 text-right font-bold text-emerald-700">
+                          <td className="pl-3 py-2.5 text-right font-extrabold text-white">{tot}</td>
+                          <td className="pl-3 py-2.5 text-right font-bold text-emerald-400">
                             {formatParDelta(tot, TOTAL_COURSE_PAR)}
                           </td>
                         </tr>
@@ -1741,20 +1741,20 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                   <button
                     type="button"
                     onClick={() => handleOnlineStartCourse(true)}
-                    className="h-11 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
+                    className="h-11 px-6 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold flex items-center gap-2 cursor-pointer"
                   >
                     <RotateCcw size={15} />
                     <span>Play 9 Holes Again</span>
                   </button>
                 ) : (
-                  <p className="text-xs text-slate-500">Host can start a rematch at any time.</p>
+                  <p className="text-xs text-slate-400">Host can start a rematch at any time.</p>
                 )
               ) : (
                 <>
                   <button
                     type="button"
                     onClick={startOfflineCourse}
-                    className="h-11 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
+                    className="h-11 px-6 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold flex items-center gap-2 cursor-pointer"
                   >
                     <RotateCcw size={15} />
                     <span>Play 9 Holes Again</span>
@@ -1766,7 +1766,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                       setOfflineStarted(false);
                       setOfflineFinished(false);
                     }}
-                    className="h-11 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold cursor-pointer"
+                    className="h-11 px-5 rounded-xl bg-[#1a1f2b] border border-white/10 hover:bg-white/15 text-slate-200 text-sm font-semibold cursor-pointer"
                   >
                     Change Golfers
                   </button>

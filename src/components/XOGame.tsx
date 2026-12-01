@@ -58,7 +58,7 @@ const MarkGraphic: React.FC<{ mark: XOMark; size: XOBoardSize; highlighted: bool
           y1="18"
           x2="82"
           y2="82"
-          stroke={highlighted ? '#991B1B' : '#DC2626'}
+          stroke={highlighted ? '#FCA5A5' : '#EF4444'}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           initial={{ pathLength: 0, opacity: 0.4 }}
@@ -70,7 +70,7 @@ const MarkGraphic: React.FC<{ mark: XOMark; size: XOBoardSize; highlighted: bool
           y1="18"
           x2="18"
           y2="82"
-          stroke={highlighted ? '#991B1B' : '#DC2626'}
+          stroke={highlighted ? '#FCA5A5' : '#EF4444'}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           initial={{ pathLength: 0, opacity: 0.4 }}
@@ -88,7 +88,7 @@ const MarkGraphic: React.FC<{ mark: XOMark; size: XOBoardSize; highlighted: bool
         cy="50"
         r="34"
         fill="none"
-        stroke={highlighted ? '#1E3A8A' : '#2563EB'}
+        stroke={highlighted ? '#93C5FD' : '#3B82F6'}
         strokeWidth={strokeWidth}
         strokeLinecap="round"
         initial={{ pathLength: 0, opacity: 0.4 }}
@@ -433,15 +433,15 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
   })();
 
   return (
-    <div className="w-full h-full bg-[#F4F6F9] text-slate-900 font-tabletop overflow-y-auto select-none">
+    <div className="w-full h-full bg-[#0a0a0c] text-white font-tabletop overflow-y-auto select-none">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 pb-12">
         {/* Top Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-3 pb-4 pr-14 border-b border-slate-200/90">
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-4 pr-14 border-b border-white/10">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
               X &amp; O
             </h1>
-            <p className="text-xs font-medium text-slate-500 font-mono-tabular">
+            <p className="text-xs font-medium text-slate-400 font-mono-tabular">
               {activeSize}×{activeSize} Grid · Round {isOnlinePlaying ? onlineDoc.roundNumber : localRound} · {mode === 'online' ? 'Online' : mode === 'ai' ? 'vs. Computer' : 'Pass & Play'}
             </p>
           </div>
@@ -450,7 +450,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
               type="button"
               onClick={toggleMute}
               aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-              className="h-9 w-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+              className="h-9 w-9 rounded-xl bg-[#13161d] border border-white/10 hover:bg-white/10 text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
             >
               {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
             </button>
@@ -459,12 +459,12 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
 
         {/* Mode Selector & Board Size Controls */}
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <div className="inline-flex bg-slate-200/80 p-1 rounded-xl gap-1">
+          <div className="inline-flex bg-[#13161d] border border-white/10 p-1 rounded-xl gap-1">
             <button
               type="button"
               onClick={() => handleModeChange('pass')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'pass' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'pass' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Users size={14} />
@@ -474,7 +474,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
               type="button"
               onClick={() => handleModeChange('ai')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'ai' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'ai' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Cpu size={14} />
@@ -484,7 +484,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
               type="button"
               onClick={() => handleModeChange('online')}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mode === 'online' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                mode === 'online' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Wifi size={14} />
@@ -493,7 +493,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
           </div>
 
           {(!isOnlinePlaying || (onlineDoc.status === 'waiting' && onlineDoc.hostId === user?.uid)) && (
-            <div className="inline-flex bg-slate-200/80 p-1 rounded-xl gap-1">
+            <div className="inline-flex bg-[#13161d] border border-white/10 p-1 rounded-xl gap-1">
               <button
                 type="button"
                 onClick={() => {
@@ -504,7 +504,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
                   }
                 }}
                 className={`h-9 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  activeSize === 3 ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  activeSize === 3 ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 3×3 Classic
@@ -519,7 +519,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
                   }
                 }}
                 className={`h-9 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  activeSize === 4 ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  activeSize === 4 ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 4×4 Mode
@@ -532,8 +532,8 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
         {mode === 'online' && !roomId ? (
           <div className="mt-2">
             <DaylightOnlinePanel
-              accentBgClass="bg-red-600 text-white"
-              accentHoverClass="hover:bg-red-700"
+              accentBgClass="bg-red-500 text-white"
+              accentHoverClass="hover:bg-red-400"
               alias={alias}
               onAliasChange={setAlias}
               initialJoinCode={initialJoinId}
@@ -542,14 +542,14 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
               onCreateRoom={handleCreateOnlineRoom}
               onJoinRoom={handleJoinOnlineRoom}
               extraLobbyOptions={
-                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-xs font-semibold text-slate-600">Board Size</span>
-                  <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg gap-0.5">
+                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0a0c10] border border-white/10">
+                  <span className="text-xs font-semibold text-slate-300">Board Size</span>
+                  <div className="inline-flex bg-[#13161d] border border-white/10 p-0.5 rounded-lg gap-0.5">
                     <button
                       type="button"
                       onClick={() => setBoardSize(3)}
                       className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                        boardSize === 3 ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                        boardSize === 3 ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       3×3
@@ -558,7 +558,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
                       type="button"
                       onClick={() => setBoardSize(4)}
                       className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                        boardSize === 4 ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                        boardSize === 4 ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       4×4
@@ -581,7 +581,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
                       setRoomId(null);
                       setOnlineDoc(null);
                     }}
-                    className="text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer"
+                    className="text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5 cursor-pointer"
                   >
                     <LogOut size={13} />
                     <span>Leave Room</span>
@@ -591,44 +591,44 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
             )}
 
             {/* Compact Scoreboard Strip */}
-            <div className="grid grid-cols-3 gap-3 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs">
+            <div className="grid grid-cols-3 gap-3 bg-[#13161d] border border-white/10 rounded-2xl p-3.5">
               <div
                 className={`rounded-xl px-3 py-2.5 text-center transition-colors ${
-                  activeTurnSymbol === p1Symbol ? 'bg-red-50 ring-1 ring-red-200' : 'bg-slate-50'
+                  activeTurnSymbol === p1Symbol ? 'bg-red-500/15 ring-1 ring-red-400/40' : 'bg-[#0a0c10]'
                 }`}
               >
-                <div className="text-xs font-semibold text-slate-600 truncate">
-                  {p1Label} · <span className={p1Symbol === 'X' ? 'text-red-600 font-bold' : 'text-blue-600 font-bold'}>{p1Symbol}</span>
+                <div className="text-xs font-semibold text-slate-300 truncate">
+                  {p1Label} · <span className={p1Symbol === 'X' ? 'text-red-400 font-bold' : 'text-blue-400 font-bold'}>{p1Symbol}</span>
                 </div>
-                <div className="text-2xl font-extrabold font-mono-tabular text-slate-900 mt-0.5">{p1Score}</div>
+                <div className="text-2xl font-extrabold font-mono-tabular text-white mt-0.5">{p1Score}</div>
               </div>
-              <div className="rounded-xl px-3 py-2.5 text-center bg-slate-50">
-                <div className="text-xs font-semibold text-slate-500">Draws</div>
-                <div className="text-2xl font-extrabold font-mono-tabular text-slate-700 mt-0.5">{drawsScore}</div>
+              <div className="rounded-xl px-3 py-2.5 text-center bg-[#0a0c10]">
+                <div className="text-xs font-semibold text-slate-400">Draws</div>
+                <div className="text-2xl font-extrabold font-mono-tabular text-slate-200 mt-0.5">{drawsScore}</div>
               </div>
               <div
                 className={`rounded-xl px-3 py-2.5 text-center transition-colors ${
-                  activeTurnSymbol === p2Symbol ? 'bg-blue-50 ring-1 ring-blue-200' : 'bg-slate-50'
+                  activeTurnSymbol === p2Symbol ? 'bg-blue-500/15 ring-1 ring-blue-400/40' : 'bg-[#0a0c10]'
                 }`}
               >
-                <div className="text-xs font-semibold text-slate-600 truncate">
-                  {p2Label} · <span className={p2Symbol === 'X' ? 'text-red-600 font-bold' : 'text-blue-600 font-bold'}>{p2Symbol}</span>
+                <div className="text-xs font-semibold text-slate-300 truncate">
+                  {p2Label} · <span className={p2Symbol === 'X' ? 'text-red-400 font-bold' : 'text-blue-400 font-bold'}>{p2Symbol}</span>
                 </div>
-                <div className="text-2xl font-extrabold font-mono-tabular text-slate-900 mt-0.5">{p2Score}</div>
+                <div className="text-2xl font-extrabold font-mono-tabular text-white mt-0.5">{p2Score}</div>
               </div>
             </div>
 
             {/* Active Turn / Result Readout */}
             <div className="text-center">
-              <p className="text-sm sm:text-base font-bold text-slate-800">{statusText}</p>
+              <p className="text-sm sm:text-base font-bold text-white">{statusText}</p>
               {activeSize === 4 && (
-                <p className="text-xs text-slate-500 mt-0.5">Connect 4 marks in a row, column, or diagonal to win.</p>
+                <p className="text-xs text-slate-400 mt-0.5">Connect 4 marks in a row, column, or diagonal to win.</p>
               )}
             </div>
 
-            {/* Tactile Daylight Board */}
+            {/* Dark Arcade Board */}
             <div className="flex justify-center">
-              <div className="w-full max-w-[390px] bg-white border border-slate-200 rounded-3xl shadow-md p-4 sm:p-5">
+              <div className="w-full max-w-[390px] bg-[#13161d] border border-white/10 rounded-3xl shadow-2xl p-4 sm:p-5">
                 <div
                   className={`grid gap-2.5 sm:gap-3 ${activeSize === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}
                 >
@@ -651,16 +651,16 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
                           }
                         }}
                         aria-label={`Row ${Math.floor(idx / activeSize) + 1} Column ${(idx % activeSize) + 1}${cell ? `, ${cell}` : ', empty'}`}
-                        className={`aspect-square rounded-2xl border-2 flex items-center justify-center transition-all duration-150 ${
+                        className={`aspect-square rounded-2xl border flex items-center justify-center transition-all duration-150 ${
                           isWinningCell
                             ? cell === 'X'
-                              ? 'bg-red-100 border-red-400 shadow-inner'
-                              : 'bg-blue-100 border-blue-400 shadow-inner'
+                              ? 'bg-red-500/20 border-red-400/70'
+                              : 'bg-blue-500/20 border-blue-400/70'
                             : cell !== ''
-                              ? 'bg-slate-50 border-slate-200'
+                              ? 'bg-[#1a1f2b] border-white/10'
                               : canPlay
-                                ? 'bg-slate-50/70 border-slate-200 hover:bg-slate-100 hover:border-slate-300 cursor-pointer active:scale-95'
-                                : 'bg-slate-50/50 border-slate-200/80 cursor-default'
+                                ? 'bg-[#181c26] border-white/10 hover:bg-[#222836] hover:border-white/25 cursor-pointer active:scale-95'
+                                : 'bg-[#141821] border-white/5 cursor-default'
                         }`}
                       >
                         <MarkGraphic mark={cell} size={activeSize} highlighted={isWinningCell} />
@@ -679,7 +679,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
                     <button
                       type="button"
                       onClick={() => handleOnlineRematch(onlineDoc.boardSize)}
-                      className="h-11 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                      className="h-11 px-6 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
                     >
                       <RotateCcw size={15} />
                       <span>Play Again ({onlineDoc.boardSize}×{onlineDoc.boardSize})</span>
@@ -687,7 +687,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
                     <button
                       type="button"
                       onClick={() => handleOnlineRematch(onlineDoc.boardSize === 3 ? 4 : 3)}
-                      className="h-11 px-4 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-sm font-semibold transition-colors cursor-pointer"
+                      className="h-11 px-4 rounded-xl bg-[#13161d] border border-white/15 hover:bg-white/10 text-slate-200 text-sm font-semibold transition-colors cursor-pointer"
                     >
                       Switch to {onlineDoc.boardSize === 3 ? '4×4' : '3×3'}
                     </button>
@@ -701,7 +701,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
                       audio.playClick();
                       resetLocalMatch(boardSize, false, true);
                     }}
-                    className="h-11 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                    className="h-11 px-5 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <RotateCcw size={15} />
                     <span>{localFinished ? 'Next Round (Swap First)' : 'Restart Round'}</span>
@@ -712,7 +712,7 @@ export default function XOGame({ initialJoinId }: XOGameProps) {
                       audio.playClick();
                       resetLocalMatch(boardSize, true, false);
                     }}
-                    className="h-11 px-4 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+                    className="h-11 px-4 rounded-xl bg-[#13161d] border border-white/15 hover:bg-white/10 text-slate-200 text-sm font-semibold transition-colors cursor-pointer"
                   >
                     Reset Score
                   </button>
