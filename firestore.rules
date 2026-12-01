@@ -441,5 +441,456 @@ service cloud.firestore {
       }
     }
 
+    // ===================================
+    // X & O ONLINE GAME
+    // ===================================
+
+    function isPlayerInXO() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isValidXOGame(data) {
+      return data.keys().hasAll([
+               'status', 'hostId', 'playerIds', 'playerNames', 'boardSize', 'board',
+               'symbols', 'turnId', 'winnerId', 'isDraw', 'winningLine', 'scores',
+               'roundNumber', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'status', 'hostId', 'playerIds', 'playerNames', 'boardSize', 'board',
+               'symbols', 'turnId', 'winnerId', 'isDraw', 'winningLine', 'scores',
+               'roundNumber', 'createdAt', 'updatedAt'
+             ]) &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.hostId is string && data.hostId.size() <= 128 &&
+             data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 2 &&
+             data.playerIds[0] is string &&
+             data.playerNames is map &&
+             data.boardSize in [3, 4] &&
+             data.board is list &&
+             ((data.boardSize == 3 && data.board.size() == 9) || (data.boardSize == 4 && data.board.size() == 16)) &&
+             data.board[0] is string &&
+             data.symbols is map &&
+             data.turnId is string && data.turnId.size() <= 128 &&
+             (data.winnerId == null || (data.winnerId is string && data.winnerId.size() <= 128)) &&
+             data.isDraw is bool &&
+             data.winningLine is list && data.winningLine.size() <= 4 &&
+             data.scores is map &&
+             data.roundNumber is number && data.roundNumber >= 1 && data.roundNumber <= 1000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    match /xo_games/{gameId} {
+      allow get: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInXO());
+      allow list: if isAuthenticated() && (existing().status == 'waiting' || request.auth.uid in existing().playerIds);
+
+      allow create: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidXOGame(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().status == 'waiting' &&
+                    incoming().playerIds.size() == 1 &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidXOGame(incoming()) &&
+                    incoming().hostId == existing().hostId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time &&
+                    (
+                      // Action 1: Second player joins waiting room and starts match
+                      (
+                        existing().status == 'waiting' &&
+                        existing().playerIds.size() == 1 &&
+                        !(request.auth.uid in existing().playerIds) &&
+                        (request.auth.uid in incoming().playerIds) &&
+                        incoming().playerIds.size() == 2 &&
+                        incoming().status == 'playing' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'playerIds', 'playerNames', 'symbols', 'scores', 'updatedAt'])
+                      ) ||
+                      // Action 2: Host changes board size while waiting
+                      (
+                        existing().status == 'waiting' &&
+                        existing().hostId == request.auth.uid &&
+                        incoming().status == 'waiting' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['boardSize', 'board', 'updatedAt'])
+                      ) ||
+                      // Action 3: Active turn player places mark
+                      (
+                        isPlayerInXO() &&
+                        existing().status == 'playing' &&
+                        existing().turnId == request.auth.uid &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'board', 'turnId', 'winnerId', 'isDraw', 'winningLine', 'scores', 'updatedAt'])
+                      ) ||
+                      // Action 4: Either player triggers rematch after game finishes
+                      (
+                        isPlayerInXO() &&
+                        existing().status == 'finished' &&
+                        incoming().status == 'playing' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'boardSize', 'board', 'symbols', 'turnId', 'winnerId', 'isDraw', 'winningLine', 'roundNumber', 'updatedAt'])
+                      )
+                    );
+    }
+
+    // ===================================
+    // CONNECT 4 ONLINE GAME
+    // ===================================
+
+    function isPlayerInConnect4() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isValidConnect4Game(data) {
+      return data.keys().hasAll([
+               'status', 'hostId', 'playerIds', 'playerNames', 'colors', 'board',
+               'turnId', 'lastMove', 'winnerId', 'isDraw', 'winningCells', 'scores',
+               'roundNumber', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'status', 'hostId', 'playerIds', 'playerNames', 'colors', 'board',
+               'turnId', 'lastMove', 'winnerId', 'isDraw', 'winningCells', 'scores',
+               'roundNumber', 'createdAt', 'updatedAt'
+             ]) &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.hostId is string && data.hostId.size() <= 128 &&
+             data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 2 &&
+             data.playerIds[0] is string &&
+             data.playerNames is map &&
+             data.colors is map &&
+             data.board is list && data.board.size() == 42 && data.board[0] is string &&
+             data.turnId is string && data.turnId.size() <= 128 &&
+             (
+               data.lastMove == null ||
+               (
+                 data.lastMove is map &&
+                 data.lastMove.keys().hasAll(['row', 'col', 'color', 'seq']) &&
+                 data.lastMove.keys().hasOnly(['row', 'col', 'color', 'seq']) &&
+                 data.lastMove.row is number && data.lastMove.row >= 0 && data.lastMove.row <= 5 &&
+                 data.lastMove.col is number && data.lastMove.col >= 0 && data.lastMove.col <= 6 &&
+                 data.lastMove.color in ['R', 'Y'] &&
+                 data.lastMove.seq is number && data.lastMove.seq >= 1 && data.lastMove.seq <= 10000
+               )
+             ) &&
+             (data.winnerId == null || (data.winnerId is string && data.winnerId.size() <= 128)) &&
+             data.isDraw is bool &&
+             data.winningCells is list && data.winningCells.size() <= 4 &&
+             data.scores is map &&
+             data.roundNumber is number && data.roundNumber >= 1 && data.roundNumber <= 1000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    match /connect4_games/{gameId} {
+      allow get: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInConnect4());
+      allow list: if isAuthenticated() && (existing().status == 'waiting' || request.auth.uid in existing().playerIds);
+
+      allow create: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidConnect4Game(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().status == 'waiting' &&
+                    incoming().playerIds.size() == 1 &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidConnect4Game(incoming()) &&
+                    incoming().hostId == existing().hostId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time &&
+                    (
+                      // Action 1: Second player joins waiting room and starts match
+                      (
+                        existing().status == 'waiting' &&
+                        existing().playerIds.size() == 1 &&
+                        !(request.auth.uid in existing().playerIds) &&
+                        (request.auth.uid in incoming().playerIds) &&
+                        incoming().playerIds.size() == 2 &&
+                        incoming().status == 'playing' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'playerIds', 'playerNames', 'colors', 'scores', 'updatedAt'])
+                      ) ||
+                      // Action 2: Active turn player drops disc
+                      (
+                        isPlayerInConnect4() &&
+                        existing().status == 'playing' &&
+                        existing().turnId == request.auth.uid &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'board', 'turnId', 'lastMove', 'winnerId', 'isDraw', 'winningCells', 'scores', 'updatedAt'])
+                      ) ||
+                      // Action 3: Either player starts rematch after finish
+                      (
+                        isPlayerInConnect4() &&
+                        existing().status == 'finished' &&
+                        incoming().status == 'playing' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'board', 'colors', 'turnId', 'lastMove', 'winnerId', 'isDraw', 'winningCells', 'roundNumber', 'updatedAt'])
+                      )
+                    );
+    }
+
+    // ===================================
+    // BATTLESHIP ONLINE GAME
+    // ===================================
+
+    function isPlayerInBattleship() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isValidBattleshipGame(data) {
+      return data.keys().hasAll([
+               'status', 'hostId', 'playerIds', 'playerNames', 'readyMap', 'turnId',
+               'shotsByPlayer', 'sunkByTarget', 'pendingShot', 'lastEvent', 'winnerId',
+               'revealedFleets', 'matchNumber', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'status', 'hostId', 'playerIds', 'playerNames', 'readyMap', 'turnId',
+               'shotsByPlayer', 'sunkByTarget', 'pendingShot', 'lastEvent', 'winnerId',
+               'revealedFleets', 'matchNumber', 'createdAt', 'updatedAt'
+             ]) &&
+             data.status in ['waiting', 'setup', 'playing', 'finished'] &&
+             data.hostId is string && data.hostId.size() <= 128 &&
+             data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 2 &&
+             data.playerIds[0] is string &&
+             data.playerNames is map &&
+             data.readyMap is map &&
+             (data.turnId == null || (data.turnId is string && data.turnId.size() <= 128)) &&
+             data.shotsByPlayer is map &&
+             data.sunkByTarget is map &&
+             (
+               data.pendingShot == null ||
+               (
+                 data.pendingShot is map &&
+                 data.pendingShot.keys().hasAll(['shooterId', 'targetId', 'row', 'col', 'seq']) &&
+                 data.pendingShot.keys().hasOnly(['shooterId', 'targetId', 'row', 'col', 'seq']) &&
+                 data.pendingShot.shooterId is string && data.pendingShot.shooterId.size() <= 128 &&
+                 data.pendingShot.targetId is string && data.pendingShot.targetId.size() <= 128 &&
+                 data.pendingShot.row is number && data.pendingShot.row >= 0 && data.pendingShot.row <= 9 &&
+                 data.pendingShot.col is number && data.pendingShot.col >= 0 && data.pendingShot.col <= 9 &&
+                 data.pendingShot.seq is number && data.pendingShot.seq >= 1 && data.pendingShot.seq <= 10000
+               )
+             ) &&
+             data.lastEvent is string && data.lastEvent.size() <= 160 &&
+             (data.winnerId == null || (data.winnerId is string && data.winnerId.size() <= 128)) &&
+             data.revealedFleets is map &&
+             data.matchNumber is number && data.matchNumber >= 1 && data.matchNumber <= 1000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidBattleshipFleet(data) {
+      return data.keys().hasAll(['ownerId', 'matchNumber', 'ships', 'updatedAt']) &&
+             data.keys().hasOnly(['ownerId', 'matchNumber', 'ships', 'updatedAt']) &&
+             data.ownerId is string && data.ownerId == request.auth.uid &&
+             data.matchNumber is number && data.matchNumber >= 1 && data.matchNumber <= 1000 &&
+             data.ships is list && data.ships.size() == 5 &&
+             data.updatedAt == request.time;
+    }
+
+    match /battleship_games/{gameId} {
+      allow get: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInBattleship());
+      allow list: if isAuthenticated() && (existing().status == 'waiting' || request.auth.uid in existing().playerIds);
+
+      allow create: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidBattleshipGame(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().status == 'waiting' &&
+                    incoming().playerIds.size() == 1 &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidBattleshipGame(incoming()) &&
+                    incoming().hostId == existing().hostId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time &&
+                    (
+                      // Action 1: Second player joins waiting room -> moves into setup phase
+                      (
+                        existing().status == 'waiting' &&
+                        existing().playerIds.size() == 1 &&
+                        !(request.auth.uid in existing().playerIds) &&
+                        (request.auth.uid in incoming().playerIds) &&
+                        incoming().playerIds.size() == 2 &&
+                        incoming().status == 'setup' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'playerIds', 'playerNames', 'readyMap', 'shotsByPlayer', 'sunkByTarget', 'lastEvent', 'updatedAt'])
+                      ) ||
+                      // Action 2: Player locks fleet during setup (transitions to playing when both ready)
+                      (
+                        isPlayerInBattleship() &&
+                        existing().status == 'setup' &&
+                        incoming().status in ['setup', 'playing'] &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'readyMap', 'turnId', 'lastEvent', 'updatedAt'])
+                      ) ||
+                      // Action 3: Active shooter fires a pendingShot
+                      (
+                        isPlayerInBattleship() &&
+                        existing().status == 'playing' &&
+                        existing().turnId == request.auth.uid &&
+                        existing().pendingShot == null &&
+                        incoming().pendingShot != null &&
+                        incoming().pendingShot.shooterId == request.auth.uid &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['pendingShot', 'updatedAt'])
+                      ) ||
+                      // Action 4: Target player resolves pendingShot against their private fleet
+                      (
+                        isPlayerInBattleship() &&
+                        existing().status == 'playing' &&
+                        existing().pendingShot != null &&
+                        existing().pendingShot.targetId == request.auth.uid &&
+                        incoming().pendingShot == null &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'turnId', 'shotsByPlayer', 'sunkByTarget', 'pendingShot', 'lastEvent', 'winnerId', 'revealedFleets', 'updatedAt'])
+                      ) ||
+                      // Action 5: Post-game fleet reveal or rematch reset
+                      (
+                        isPlayerInBattleship() &&
+                        existing().status == 'finished' &&
+                        (
+                          incoming().diff(existing()).affectedKeys().hasOnly(['revealedFleets', 'updatedAt']) ||
+                          (
+                            incoming().status == 'setup' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'status', 'readyMap', 'turnId', 'shotsByPlayer', 'sunkByTarget',
+                              'pendingShot', 'lastEvent', 'winnerId', 'revealedFleets', 'matchNumber', 'updatedAt'
+                            ])
+                          )
+                        )
+                      )
+                    );
+
+      match /fleets/{uid} {
+        allow get: if isAuthenticated() &&
+                   isValidId(gameId) &&
+                   isValidId(uid) &&
+                   exists(/databases/$(database)/documents/battleship_games/$(gameId)) &&
+                   (request.auth.uid in get(/databases/$(database)/documents/battleship_games/$(gameId)).data.playerIds) &&
+                   (
+                     uid == request.auth.uid ||
+                     get(/databases/$(database)/documents/battleship_games/$(gameId)).data.status == 'finished'
+                   );
+
+        allow list, delete: if false;
+
+        allow create, update: if isAuthenticated() &&
+                              isValidId(gameId) &&
+                              isValidId(uid) &&
+                              uid == request.auth.uid &&
+                              isValidBattleshipFleet(incoming()) &&
+                              exists(/databases/$(database)/documents/battleship_games/$(gameId)) &&
+                              (request.auth.uid in get(/databases/$(database)/documents/battleship_games/$(gameId)).data.playerIds);
+      }
+    }
+
+    // ===================================
+    // MINI GOLF ONLINE GAME
+    // ===================================
+
+    function isPlayerInMiniGolf() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isValidMiniGolfGame(data) {
+      return data.keys().hasAll([
+               'status', 'hostId', 'playerIds', 'playerNames', 'botIds', 'botNames',
+               'turnOrder', 'playerColors', 'currentHole', 'turnIndex', 'balls',
+               'lastShot', 'scorecard', 'holeSummary', 'winnerIds', 'matchNumber',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'status', 'hostId', 'playerIds', 'playerNames', 'botIds', 'botNames',
+               'turnOrder', 'playerColors', 'currentHole', 'turnIndex', 'balls',
+               'lastShot', 'scorecard', 'holeSummary', 'winnerIds', 'matchNumber',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.hostId is string && data.hostId.size() <= 128 &&
+             data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 4 &&
+             data.playerIds[0] is string &&
+             data.playerNames is map &&
+             data.botIds is list && data.botIds.size() <= 3 &&
+             (data.playerIds.size() + data.botIds.size()) <= 4 &&
+             data.botNames is map &&
+             data.turnOrder is list && data.turnOrder.size() <= 4 &&
+             data.playerColors is map &&
+             data.currentHole is number && data.currentHole >= 0 && data.currentHole <= 8 &&
+             data.turnIndex is number && data.turnIndex >= 0 && data.turnIndex <= 3 &&
+             data.balls is map &&
+             (
+               data.lastShot == null ||
+               (
+                 data.lastShot is map &&
+                 data.lastShot.keys().hasAll(['playerId', 'hole', 'startX', 'startY', 'vx', 'vy', 'seq']) &&
+                 data.lastShot.keys().hasOnly(['playerId', 'hole', 'startX', 'startY', 'vx', 'vy', 'seq']) &&
+                 data.lastShot.playerId is string && data.lastShot.playerId.size() <= 128 &&
+                 data.lastShot.hole is number && data.lastShot.hole >= 0 && data.lastShot.hole <= 8 &&
+                 data.lastShot.startX is number && data.lastShot.startY is number &&
+                 data.lastShot.vx is number && data.lastShot.vy is number &&
+                 data.lastShot.seq is number && data.lastShot.seq >= 1 && data.lastShot.seq <= 10000
+               )
+             ) &&
+             data.scorecard is map &&
+             data.holeSummary is bool &&
+             data.winnerIds is list && data.winnerIds.size() <= 4 &&
+             data.matchNumber is number && data.matchNumber >= 1 && data.matchNumber <= 1000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    match /minigolf_games/{gameId} {
+      allow get: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInMiniGolf());
+      allow list: if isAuthenticated() && (existing().status == 'waiting' || request.auth.uid in existing().playerIds);
+
+      allow create: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidMiniGolfGame(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().status == 'waiting' &&
+                    incoming().playerIds.size() == 1 &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidMiniGolfGame(incoming()) &&
+                    incoming().hostId == existing().hostId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time &&
+                    (
+                      // Action 1: Player joins waiting lobby
+                      (
+                        existing().status == 'waiting' &&
+                        incoming().status == 'waiting' &&
+                        !(request.auth.uid in existing().playerIds) &&
+                        (request.auth.uid in incoming().playerIds) &&
+                        incoming().playerIds.size() == existing().playerIds.size() + 1 &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'playerNames', 'playerColors', 'updatedAt'])
+                      ) ||
+                      // Action 2: Host configures bots, starts match, advances hole, runs bot shots, or starts rematch
+                      (
+                        existing().hostId == request.auth.uid &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'status', 'botIds', 'botNames', 'turnOrder', 'playerColors',
+                          'currentHole', 'turnIndex', 'balls', 'lastShot', 'scorecard',
+                          'holeSummary', 'winnerIds', 'matchNumber', 'updatedAt'
+                        ])
+                      ) ||
+                      // Action 3: Active human player commits a shot or advances hole summary
+                      (
+                        isPlayerInMiniGolf() &&
+                        existing().status == 'playing' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'status', 'currentHole', 'turnIndex', 'balls', 'lastShot',
+                          'scorecard', 'holeSummary', 'winnerIds', 'updatedAt'
+                        ])
+                      )
+                    );
+    }
+
   }
 }

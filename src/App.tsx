@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { Activity, Dna, Infinity as InfinityIcon, Moon, Lock, Dices, Grid3x3, CircleDashed, Terminal, Layers } from 'lucide-react';
 import SonarGame from './components/SonarGame';
 import SymbiosisGame from './components/SymbiosisGame';
@@ -18,18 +18,50 @@ import OverrideGame from './components/OverrideGame';
 import LudoGame from './components/LudoGame';
 import ChessGame from './components/ChessGame';
 import MrWhiteGame from './components/MrWhiteGame';
-import { Target, Crown, Ghost } from 'lucide-react'; // For Ludo/Chess/Mr. White icons
+import BattleshipGame from './components/BattleshipGame';
+import Connect4Game from './components/Connect4Game';
+import XOGame from './components/XOGame';
+import MiniGolfGame from './components/MiniGolfGame';
+import { HowToPlayModal, HowToPlayTrigger } from './components/HowToPlayModal';
+import { HOW_TO_PLAY_GUIDES, HowToPlayGameId } from './data/howToPlayData';
+import { Target, Crown, Ghost, Anchor, CircleDot, Hash, Flag } from 'lucide-react'; // For Ludo/Chess/Mr. White/Tabletop icons
+
+type ActiveGameId =
+  | 'menu'
+  | 'sonar'
+  | 'symbiosis'
+  | 'paradox'
+  | 'umbra'
+  | 'cipher'
+  | 'yahtzee'
+  | 'sudoku'
+  | 'eclipse'
+  | 'enigma'
+  | 'override'
+  | 'ludo'
+  | 'chess'
+  | 'mrwhite'
+  | 'battleship'
+  | 'connect4'
+  | 'xo'
+  | 'minigolf';
+
+function isHowToPlayGame(game: ActiveGameId): game is HowToPlayGameId {
+  return game in HOW_TO_PLAY_GUIDES;
+}
 
 export default function App() {
-  const [activeGame, setActiveGame] = useState<'menu' | 'sonar' | 'symbiosis' | 'paradox' | 'umbra' | 'cipher' | 'yahtzee' | 'sudoku' | 'eclipse' | 'enigma' | 'override' | 'ludo' | 'chess' | 'mrwhite'>(() => {
+  const [activeGame, setActiveGame] = useState<ActiveGameId>(() => {
     const params = new URLSearchParams(window.location.search);
     const gameParam = params.get('game');
-    const validGames = ['sonar', 'symbiosis', 'paradox', 'umbra', 'cipher', 'yahtzee', 'sudoku', 'eclipse', 'enigma', 'override', 'ludo', 'chess', 'mrwhite'];
+    const validGames = ['sonar', 'symbiosis', 'paradox', 'umbra', 'cipher', 'yahtzee', 'sudoku', 'eclipse', 'enigma', 'override', 'ludo', 'chess', 'mrwhite', 'battleship', 'connect4', 'xo', 'minigolf'];
     if (gameParam && validGames.includes(gameParam)) {
-      return gameParam as any;
+      return gameParam as ActiveGameId;
     }
     return 'menu';
   });
+
+  const [howToPlayOpen, setHowToPlayOpen] = useState<boolean>(() => isHowToPlayGame(activeGame));
 
   const [joinId] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -42,6 +74,10 @@ export default function App() {
   });
 
   useEffect(() => {
+    setHowToPlayOpen(isHowToPlayGame(activeGame));
+  }, [activeGame]);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.has('join') || params.has('game') || params.has('challenge')) {
       const url = new URL(window.location.href);
@@ -52,187 +88,72 @@ export default function App() {
     }
   }, []);
 
-  if (activeGame === 'sonar') {
-    return (
-      <div className="w-full h-screen bg-black overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <SonarGame />
-      </div>
-    );
-  }
+  const renderGameShell = (
+    gameId: Exclude<ActiveGameId, 'menu'>,
+    bgClass: string,
+    exitVariant: 'dark' | 'umbra' | 'daylight',
+    content: ReactNode
+  ) => {
+    const hasGuide = isHowToPlayGame(gameId);
+    const guideTheme = hasGuide ? HOW_TO_PLAY_GUIDES[gameId].theme : 'dark';
 
-  if (activeGame === 'symbiosis') {
     return (
-      <div className="w-full h-screen bg-black overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
+      <div className={`w-full h-screen ${bgClass} overflow-hidden relative`}>
+        <button
+          onClick={() => setActiveGame('menu')}
+          className={
+            exitVariant === 'daylight'
+              ? 'absolute top-6 right-5 z-50 text-slate-500 hover:text-slate-900 text-xs font-semibold tracking-[0.18em] transition-colors cursor-pointer'
+              : exitVariant === 'umbra'
+                ? 'absolute top-8 right-8 z-50 text-black/50 hover:text-black text-xs tracking-[0.2em] transition-colors cursor-pointer'
+                : 'absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors cursor-pointer'
+          }
         >
           EXIT
         </button>
-        <SymbiosisGame />
-      </div>
-    );
-  }
 
-  if (activeGame === 'paradox') {
-    return (
-      <div className="w-full h-screen bg-black overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <ParadoxGame />
-      </div>
-    );
-  }
+        {hasGuide && (
+          <HowToPlayTrigger
+            theme={guideTheme}
+            onClick={() => setHowToPlayOpen(true)}
+            className={
+              exitVariant === 'daylight'
+                ? 'fixed bottom-4 right-4 bg-white/95 border border-slate-200 shadow-sm px-3 h-9 rounded-xl hover:bg-slate-50'
+                : 'absolute top-8 right-24'
+            }
+          />
+        )}
 
-  if (activeGame === 'umbra') {
-    return (
-      <div className="w-full h-screen bg-white overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-black/50 hover:text-black text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <UmbraGame />
-      </div>
-    );
-  }
+        {content}
 
-  if (activeGame === 'cipher') {
-    return (
-      <div className="w-full h-screen bg-black overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <CipherGame />
+        {hasGuide && (
+          <HowToPlayModal
+            gameId={gameId}
+            open={howToPlayOpen}
+            onClose={() => setHowToPlayOpen(false)}
+          />
+        )}
       </div>
     );
-  }
+  };
 
-  if (activeGame === 'yahtzee') {
-    return (
-      <div className="w-full h-screen bg-black overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <YahtzeeGame initialJoinId={joinId} />
-      </div>
-    );
-  }
-
-  if (activeGame === 'sudoku') {
-    return (
-      <div className="w-full h-screen bg-black overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <SudokuGame />
-      </div>
-    );
-  }
-
-  if (activeGame === 'eclipse') {
-    return (
-      <div className="w-full h-screen bg-black overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <EclipseGame />
-      </div>
-    );
-  }
-
-  if (activeGame === 'enigma') {
-    return (
-      <div className="w-full h-screen bg-black overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <EnigmaGame initialChallenge={challengeId} />
-      </div>
-    );
-  }
-
-  if (activeGame === 'override') {
-    return (
-      <div className="w-full h-screen bg-black overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <OverrideGame initialJoinId={joinId} />
-      </div>
-    );
-  }
-
-  if (activeGame === 'ludo') {
-    return (
-      <div className="w-full h-screen bg-[#0a0a0c] overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <LudoGame initialJoinId={joinId} />
-      </div>
-    );
-  }
-
-  if (activeGame === 'chess') {
-    return (
-      <div className="w-full h-screen bg-[#0a0a0c] overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <ChessGame initialJoinId={joinId} />
-      </div>
-    );
-  }
-
-  if (activeGame === 'mrwhite') {
-    return (
-      <div className="w-full h-screen bg-[#08080b] overflow-hidden relative">
-        <button 
-          onClick={() => setActiveGame('menu')} 
-          className="absolute top-8 right-8 z-50 text-white/50 hover:text-white text-xs tracking-[0.2em] transition-colors"
-        >
-          EXIT
-        </button>
-        <MrWhiteGame initialJoinId={joinId} />
-      </div>
-    );
-  }
+  if (activeGame === 'sonar') return renderGameShell('sonar', 'bg-black', 'dark', <SonarGame />);
+  if (activeGame === 'symbiosis') return renderGameShell('symbiosis', 'bg-black', 'dark', <SymbiosisGame />);
+  if (activeGame === 'paradox') return renderGameShell('paradox', 'bg-black', 'dark', <ParadoxGame />);
+  if (activeGame === 'umbra') return renderGameShell('umbra', 'bg-white', 'umbra', <UmbraGame />);
+  if (activeGame === 'cipher') return renderGameShell('cipher', 'bg-black', 'dark', <CipherGame />);
+  if (activeGame === 'yahtzee') return renderGameShell('yahtzee', 'bg-black', 'dark', <YahtzeeGame initialJoinId={joinId} />);
+  if (activeGame === 'sudoku') return renderGameShell('sudoku', 'bg-black', 'dark', <SudokuGame />);
+  if (activeGame === 'eclipse') return renderGameShell('eclipse', 'bg-black', 'dark', <EclipseGame />);
+  if (activeGame === 'enigma') return renderGameShell('enigma', 'bg-black', 'dark', <EnigmaGame initialChallenge={challengeId} />);
+  if (activeGame === 'override') return renderGameShell('override', 'bg-black', 'dark', <OverrideGame initialJoinId={joinId} />);
+  if (activeGame === 'ludo') return renderGameShell('ludo', 'bg-[#0a0a0c]', 'dark', <LudoGame initialJoinId={joinId} />);
+  if (activeGame === 'chess') return renderGameShell('chess', 'bg-[#0a0a0c]', 'dark', <ChessGame initialJoinId={joinId} />);
+  if (activeGame === 'mrwhite') return renderGameShell('mrwhite', 'bg-[#08080b]', 'dark', <MrWhiteGame initialJoinId={joinId} />);
+  if (activeGame === 'battleship') return renderGameShell('battleship', 'bg-[#F4F6F9]', 'daylight', <BattleshipGame initialJoinId={joinId} />);
+  if (activeGame === 'connect4') return renderGameShell('connect4', 'bg-[#F4F6F9]', 'daylight', <Connect4Game initialJoinId={joinId} />);
+  if (activeGame === 'xo') return renderGameShell('xo', 'bg-[#F4F6F9]', 'daylight', <XOGame initialJoinId={joinId} />);
+  if (activeGame === 'minigolf') return renderGameShell('minigolf', 'bg-[#F4F6F9]', 'daylight', <MiniGolfGame initialJoinId={joinId} />);
 
   return (
     <div className="w-full h-screen bg-black font-sans text-white select-none overflow-x-hidden overflow-y-auto">
@@ -371,6 +292,46 @@ export default function App() {
           <div className="flex items-center gap-3">
             <Ghost size={18} className="opacity-60 group-hover:opacity-100" />
             <span>MR. WHITE</span>
+          </div>
+          <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+        </button>
+        <button
+          onClick={() => setActiveGame('battleship')}
+          className="px-6 py-4 border border-sky-400/60 text-sky-300 text-xs tracking-[0.3em] rounded-xl hover:bg-sky-500 hover:text-white transition-all duration-300 flex justify-between items-center group cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <Anchor size={18} className="opacity-60 group-hover:opacity-100" />
+            <span>BATTLESHIP</span>
+          </div>
+          <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+        </button>
+        <button
+          onClick={() => setActiveGame('connect4')}
+          className="px-6 py-4 border border-blue-400/60 text-blue-300 text-xs tracking-[0.3em] rounded-xl hover:bg-blue-600 hover:text-white transition-all duration-300 flex justify-between items-center group cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <CircleDot size={18} className="opacity-60 group-hover:opacity-100" />
+            <span>CONNECT 4</span>
+          </div>
+          <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+        </button>
+        <button
+          onClick={() => setActiveGame('xo')}
+          className="px-6 py-4 border border-rose-400/60 text-rose-300 text-xs tracking-[0.3em] rounded-xl hover:bg-rose-600 hover:text-white transition-all duration-300 flex justify-between items-center group cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <Hash size={18} className="opacity-60 group-hover:opacity-100" />
+            <span>X &amp; O</span>
+          </div>
+          <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+        </button>
+        <button
+          onClick={() => setActiveGame('minigolf')}
+          className="px-6 py-4 border border-emerald-400/60 text-emerald-300 text-xs tracking-[0.3em] rounded-xl hover:bg-emerald-600 hover:text-white transition-all duration-300 flex justify-between items-center group cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <Flag size={18} className="opacity-60 group-hover:opacity-100" />
+            <span>MINI GOLF</span>
           </div>
           <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
         </button>

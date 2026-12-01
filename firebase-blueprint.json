@@ -392,6 +392,130 @@
         }
       },
       "required": ["kind", "matchNumber", "updatedAt"]
+    },
+    "XOGame": {
+      "title": "XOGame",
+      "description": "Online multiplayer X & O (Tic-Tac-Toe 3x3 or 4x4) session",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "playerIds": { "type": "array", "items": { "type": "string" } },
+        "playerNames": { "type": "object", "additionalProperties": { "type": "string" } },
+        "boardSize": { "type": "number", "enum": [3, 4] },
+        "board": { "type": "array", "items": { "type": "string" } },
+        "symbols": { "type": "object", "additionalProperties": { "type": "string" } },
+        "turnId": { "type": "string", "maxLength": 128 },
+        "winnerId": { "type": "string", "maxLength": 128 },
+        "isDraw": { "type": "boolean" },
+        "winningLine": { "type": "array", "items": { "type": "number" } },
+        "scores": { "type": "object" },
+        "roundNumber": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "status", "hostId", "playerIds", "playerNames", "boardSize", "board",
+        "symbols", "turnId", "winnerId", "isDraw", "winningLine", "scores",
+        "roundNumber", "createdAt", "updatedAt"
+      ]
+    },
+    "Connect4Game": {
+      "title": "Connect4Game",
+      "description": "Online multiplayer Connect 4 (7x6) session",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "playerIds": { "type": "array", "items": { "type": "string" } },
+        "playerNames": { "type": "object", "additionalProperties": { "type": "string" } },
+        "colors": { "type": "object", "additionalProperties": { "type": "string" } },
+        "board": { "type": "array", "items": { "type": "string" } },
+        "turnId": { "type": "string", "maxLength": 128 },
+        "lastMove": { "type": "object" },
+        "winnerId": { "type": "string", "maxLength": 128 },
+        "isDraw": { "type": "boolean" },
+        "winningCells": { "type": "array", "items": { "type": "number" } },
+        "scores": { "type": "object" },
+        "roundNumber": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "status", "hostId", "playerIds", "playerNames", "colors", "board",
+        "turnId", "lastMove", "winnerId", "isDraw", "winningCells", "scores",
+        "roundNumber", "createdAt", "updatedAt"
+      ]
+    },
+    "BattleshipGame": {
+      "title": "BattleshipGame",
+      "description": "Online multiplayer Battleship (10x10) room state",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["waiting", "setup", "playing", "finished"] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "playerIds": { "type": "array", "items": { "type": "string" } },
+        "playerNames": { "type": "object", "additionalProperties": { "type": "string" } },
+        "readyMap": { "type": "object", "additionalProperties": { "type": "boolean" } },
+        "turnId": { "type": "string", "maxLength": 128 },
+        "shotsByPlayer": { "type": "object" },
+        "sunkByTarget": { "type": "object" },
+        "pendingShot": { "type": "object" },
+        "lastEvent": { "type": "string", "maxLength": 160 },
+        "winnerId": { "type": "string", "maxLength": 128 },
+        "revealedFleets": { "type": "object" },
+        "matchNumber": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "status", "hostId", "playerIds", "playerNames", "readyMap", "turnId",
+        "shotsByPlayer", "sunkByTarget", "pendingShot", "lastEvent", "winnerId",
+        "revealedFleets", "matchNumber", "createdAt", "updatedAt"
+      ]
+    },
+    "BattleshipFleet": {
+      "title": "BattleshipFleet",
+      "description": "Private ship placement document for one player in a Battleship match",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "matchNumber": { "type": "number" },
+        "ships": { "type": "array", "items": { "type": "object" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "matchNumber", "ships", "updatedAt"]
+    },
+    "MiniGolfGame": {
+      "title": "MiniGolfGame",
+      "description": "Online 9-hole Mini Golf room for 2 to 4 players",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "playerIds": { "type": "array", "items": { "type": "string" } },
+        "playerNames": { "type": "object", "additionalProperties": { "type": "string" } },
+        "botIds": { "type": "array", "items": { "type": "string" } },
+        "botNames": { "type": "object", "additionalProperties": { "type": "string" } },
+        "turnOrder": { "type": "array", "items": { "type": "string" } },
+        "playerColors": { "type": "object", "additionalProperties": { "type": "string" } },
+        "currentHole": { "type": "number" },
+        "turnIndex": { "type": "number" },
+        "balls": { "type": "object" },
+        "lastShot": { "type": "object" },
+        "scorecard": { "type": "object" },
+        "holeSummary": { "type": "boolean" },
+        "winnerIds": { "type": "array", "items": { "type": "string" } },
+        "matchNumber": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "status", "hostId", "playerIds", "playerNames", "botIds", "botNames",
+        "turnOrder", "playerColors", "currentHole", "turnIndex", "balls",
+        "lastShot", "scorecard", "holeSummary", "winnerIds", "matchNumber",
+        "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -418,6 +542,26 @@
     "/mr_white_games/{gameId}/secrets/{secretId}": {
       "schema": { "$ref": "#/entities/MrWhiteSecret" },
       "description": "Private secret words and host vault for Mr. White rooms"
+    },
+    "/xo_games/{gameId}": {
+      "schema": { "$ref": "#/entities/XOGame" },
+      "description": "Online X & O game rooms"
+    },
+    "/connect4_games/{gameId}": {
+      "schema": { "$ref": "#/entities/Connect4Game" },
+      "description": "Online Connect 4 game rooms"
+    },
+    "/battleship_games/{gameId}": {
+      "schema": { "$ref": "#/entities/BattleshipGame" },
+      "description": "Online Battleship game rooms"
+    },
+    "/battleship_games/{gameId}/fleets/{uid}": {
+      "schema": { "$ref": "#/entities/BattleshipFleet" },
+      "description": "Private per-player Battleship ship placements"
+    },
+    "/minigolf_games/{gameId}": {
+      "schema": { "$ref": "#/entities/MiniGolfGame" },
+      "description": "Online 9-hole Mini Golf game rooms"
     }
   }
 }
