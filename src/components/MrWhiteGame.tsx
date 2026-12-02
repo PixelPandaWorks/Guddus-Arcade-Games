@@ -5,7 +5,6 @@ import {
   Cpu,
   Users,
   Eye,
-  EyeOff,
   Plus,
   Trash2,
   Play,
@@ -33,8 +32,6 @@ import {
   assignRoles,
   pickFirstSpeaker,
   generateCpuRoundClues,
-  isMrWhiteGuessCorrect,
-  pickBotMrWhiteGuess,
   checkWinCondition,
 } from '../utils/mrWhiteLogic';
 import MrWhiteOnline from './MrWhiteOnline';
@@ -114,9 +111,9 @@ export default function MrWhiteGame({
   const [players, setPlayers] = useState<Player[]>([]);
   const [round, setRound] = useState(1);
 
-  // Reveal Phase
-  const [revealIndex, setRevealIndex] = useState(0);
-  const [cardRevealed, setCardRevealed] = useState(false);
+  // Reveal Phase (list + popup)
+  const [viewedPlayerIds, setViewedPlayerIds] = useState<string[]>([]);
+  const [activeRevealPlayerId, setActiveRevealPlayerId] = useState<string | null>(null);
 
   // Unified Player Board Phase
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
@@ -124,13 +121,8 @@ export default function MrWhiteGame({
   const [cpuClues, setCpuClues] = useState<Record<string, string>>({});
   const [usedCpuClues, setUsedCpuClues] = useState<string[]>([]);
 
-  // Elimination & Mr. White Final Guess
+  // Elimination
   const [eliminatedPlayer, setEliminatedPlayer] = useState<Player | null>(null);
-  const [mrWhiteGuessInput, setMrWhiteGuessInput] = useState('');
-  const [mrWhiteGuessResult, setMrWhiteGuessResult] = useState<{
-    guess: string;
-    correct: boolean;
-  } | null>(null);
 
   // Winner
   const [winner, setWinner] = useState<WinnerFaction | null>(null);
@@ -199,6 +191,27 @@ export default function MrWhiteGame({
     [players, firstSpeakerId]
   );
 
+  const activeRevealPlayer = useMemo(
+    () => humanPlayers.find((p) => p.id === activeRevealPlayerId) || null,
+    [humanPlayers, activeRevealPlayerId]
+  );
+
+  const allHumansViewed =
+    humanPlayers.length > 0 &&
+    humanPlayers.every((p) => viewedPlayerIds.includes(p.id));
+
+  // Close reveal popup on Escape key
+  useEffect(() => {
+    if (!activeRevealPlayerId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveRevealPlayerId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeRevealPlayerId]);
+
   // --- Setup Handlers ---
   const addHuman = () => {
     if (totalPlayers >= MAX_PLAYERS) return;
@@ -249,8 +262,6 @@ export default function MrWhiteGame({
     setUsedCpuClues(allUsed);
     setSelectedPlayerId(null);
     setEliminatedPlayer(null);
-    setMrWhiteGuessInput('');
-    setMrWhiteGuessResult(null);
     setPhase('BOARD');
   };
 
@@ -259,31 +270,36 @@ export default function MrWhiteGame({
     const pair = pickWordPair(category, usedPairIds);
     const assigned = assignRoles(humanNames, activeBots, roleMode, pair);
 
-    setUsedPairIds((prev) => [...prev.slice(-20), pair.id]);
+    setUsedPairIds((prev) => [...prev.slice(-45), pair.id]);
     setWordPair(pair);
     setPlayers(assigned);
     setRound(1);
-    setRevealIndex(0);
-    setCardRevealed(false);
+    setViewedPlayerIds([]);
+    setActiveRevealPlayerId(null);
     setSelectedPlayerId(null);
     setCpuClues({});
     setUsedCpuClues([]);
     setEliminatedPlayer(null);
-    setMrWhiteGuessInput('');
-    setMrWhiteGuessResult(null);
     setWinner(null);
     setWinReason('');
     setPhase('REVEAL');
   };
 
   // --- Reveal Phase Handlers ---
-  const handleNextReveal = () => {
-    setCardRevealed(false);
-    if (revealIndex + 1 < humanPlayers.length) {
-      setRevealIndex((prev) => prev + 1);
-    } else if (wordPair) {
-      openBoardForRound(players, wordPair, 1, []);
-    }
+  const handleOpenRevealPopup = (playerId: string) => {
+    if (viewedPlayerIds.includes(playerId)) return;
+    setActiveRevealPlayerId(playerId);
+    setViewedPlayerIds((prev) => (prev.includes(playerId) ? prev : [...prev, playerId]));
+  };
+
+  const handleCloseRevealPopup = () => {
+    setActiveRevealPlayerId(null);
+  };
+
+  const handleProceedToBoard = () => {
+    if (!allHumansViewed || !wordPair) return;
+    setActiveRevealPlayerId(null);
+    openBoardForRound(players, wordPair, 1, []);
   };
 
   // --- Board Elimination Handler ---
@@ -297,51 +313,10 @@ export default function MrWhiteGame({
     setPlayers(updatedPlayers);
     setEliminatedPlayer({ ...selectedPlayer, isAlive: false });
     setSelectedPlayerId(null);
-    setMrWhiteGuessInput('');
-    setMrWhiteGuessResult(null);
     setPhase('ELIMINATION');
   };
 
-  // --- Bot Mr. White Last Chance Effect ---
-  useEffect(() => {
-    if (
-      phase !== 'ELIMINATION' ||
-      !eliminatedPlayer ||
-      eliminatedPlayer.role !== 'mr_white' ||
-      !eliminatedPlayer.isBot ||
-      mrWhiteGuessResult !== null ||
-      !wordPair
-    ) {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      const botGuess = pickBotMrWhiteGuess(wordPair, round);
-      const correct = isMrWhiteGuessCorrect(botGuess, wordPair.civilian);
-      setMrWhiteGuessResult({ guess: botGuess, correct });
-    }, 1200);
-
-    return () => clearTimeout(timer);
-  }, [phase, eliminatedPlayer, mrWhiteGuessResult, wordPair, round]);
-
-  const submitMrWhiteGuess = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!wordPair || !mrWhiteGuessInput.trim()) return;
-    const guess = mrWhiteGuessInput.trim();
-    const correct = isMrWhiteGuessCorrect(guess, wordPair.civilian);
-    setMrWhiteGuessResult({ guess, correct });
-  };
-
   const resolveAfterElimination = () => {
-    if (eliminatedPlayer?.role === 'mr_white' && mrWhiteGuessResult?.correct) {
-      setWinner('mr_white');
-      setWinReason(
-        `${eliminatedPlayer.name} correctly guessed "${wordPair?.civilian}" and stole the victory!`
-      );
-      setPhase('GAMEOVER');
-      return;
-    }
-
     const winCheck = checkWinCondition(players);
     if (winCheck) {
       setWinner(winCheck.winner);
@@ -429,16 +404,17 @@ export default function MrWhiteGame({
                   know they are Undercover! Roles are assigned randomly every match.
                 </p>
                 <p>
-                  <strong className="text-white">Playing Together:</strong> Once everyone
-                  has seen their word, all players appear together on the board. Give
-                  clues aloud around the room (CPU players display their clues on their
-                  cards), then tap a player&apos;s name and hit{' '}
-                  <span className="text-red-400">Eliminate</span>.
+                  <strong className="text-white">Viewing Words:</strong> In Offline mode,
+                  all players are listed together—each player taps their own name privately
+                  to open a popup with their secret word (or Mr. White). In Online mode,
+                  each player views their card privately on their own device.
                 </p>
                 <p>
-                  <strong className="text-white">Last Chance:</strong> If Mr. White is
-                  eliminated, they get <span className="text-white">one guess</span> at
-                  the Civilians&apos; word to steal the win!
+                  <strong className="text-white">Voting &amp; Elimination:</strong> Give
+                  clues aloud or on call, then vote out the prime suspect. Online, everyone
+                  (including the host) votes and the player with the most votes is
+                  eliminated. Once Mr. White is eliminated, they are out immediately—no
+                  final guess!
                 </p>
               </div>
               <button
@@ -805,131 +781,221 @@ export default function MrWhiteGame({
           </motion.div>
         )}
 
-        {/* ================= PASS & REVEAL PHASE ================= */}
-        {playMode === 'offline' && phase === 'REVEAL' && humanPlayers[revealIndex] && (
-          <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
-            <div className="text-[10px] tracking-[0.25em] text-white/45 uppercase mb-6">
-              Secret Word Distribution • {revealIndex + 1} / {humanPlayers.length}
+        {/* ================= PLAYER LIST & WORD POPUP REVEAL PHASE ================= */}
+        {playMode === 'offline' && phase === 'REVEAL' && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex-1 flex flex-col gap-5 py-2"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <div>
+                <div className="text-[10px] tracking-[0.25em] text-white/45 uppercase">
+                  Secret Word Reveal • {viewedPlayerIds.length} / {humanPlayers.length} Seen
+                </div>
+                <h2 className="text-2xl font-light tracking-[0.22em]">TAP YOUR NAME</h2>
+              </div>
+              <span
+                className={`px-3 py-1 rounded-full border text-[10px] tracking-[0.16em] font-mono ${
+                  allHumansViewed
+                    ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300'
+                    : 'bg-white/10 border-white/15 text-white/75'
+                }`}
+              >
+                {viewedPlayerIds.length}/{humanPlayers.length} READY
+              </span>
             </div>
 
-            <AnimatePresence mode="wait">
-              {!cardRevealed ? (
-                <motion.div
-                  key={`pass-${revealIndex}`}
-                  initial={{ opacity: 0, scale: 0.94 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.94 }}
-                  className="w-full max-w-sm bg-white/[0.03] border border-white/15 rounded-3xl p-8 flex flex-col items-center gap-6 shadow-2xl"
-                >
-                  <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center">
-                    <EyeOff size={28} className="text-white/80" />
-                  </div>
-                  <div className="space-y-2">
-                    <div className="text-[11px] tracking-[0.25em] text-white/50 uppercase">
-                      Pass Device To
+            <div className="bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3 text-xs text-white/65 leading-relaxed">
+              Each player: tap your own name privately to reveal your secret word once.
+              Once viewed, your card locks and fades so nobody else can peek.
+            </div>
+
+            {/* Clickable Player List */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {humanPlayers.map((player, idx) => {
+                const hasViewed = viewedPlayerIds.includes(player.id);
+                return (
+                  <button
+                    key={player.id}
+                    type="button"
+                    disabled={hasViewed}
+                    onClick={() => handleOpenRevealPopup(player.id)}
+                    className={`p-4 rounded-2xl border text-left transition-all flex items-center justify-between gap-3 ${
+                      hasViewed
+                        ? 'bg-white/[0.02] border-white/10 text-white/35 opacity-45 cursor-not-allowed'
+                        : 'bg-white/[0.04] border-white/15 text-white hover:border-white/45 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-lg border flex items-center justify-center text-[11px] font-mono shrink-0 ${
+                          hasViewed
+                            ? 'bg-white/[0.03] border-white/10 text-white/30'
+                            : 'bg-white/5 border-white/15 text-white/50'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span
+                        className={`text-sm font-medium tracking-[0.16em] truncate ${
+                          hasViewed ? 'text-white/40' : 'text-white'
+                        }`}
+                      >
+                        {player.name}
+                      </span>
                     </div>
-                    <h2 className="text-3xl font-light tracking-[0.25em] text-white break-words">
-                      {humanPlayers[revealIndex].name}
-                    </h2>
-                  </div>
-                  <p className="text-xs text-white/45 leading-relaxed">
-                    Make sure nobody else can see the screen before tapping reveal.
-                  </p>
-                  <button
-                    onClick={() => setCardRevealed(true)}
-                    className="w-full py-4 rounded-xl bg-white text-black font-semibold text-xs tracking-[0.25em] uppercase hover:bg-gray-200 transition-colors flex items-center justify-center gap-2"
-                  >
-                    <Eye size={16} /> REVEAL MY WORD
-                  </button>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key={`card-${revealIndex}`}
-                  initial={{ opacity: 0, rotateY: -25, scale: 0.94 }}
-                  animate={{ opacity: 1, rotateY: 0, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.94 }}
-                  transition={{ type: 'spring', stiffness: 220, damping: 20 }}
-                  className={`w-full max-w-sm rounded-3xl p-8 flex flex-col items-center gap-6 border shadow-2xl ${
-                    humanPlayers[revealIndex].role === 'mr_white'
-                      ? 'bg-gradient-to-b from-white/15 to-white/[0.04] border-white/50 shadow-[0_0_50px_rgba(255,255,255,0.15)]'
-                      : 'bg-gradient-to-b from-cyan-500/15 to-black/60 border-cyan-400/40 shadow-[0_0_50px_rgba(6,182,212,0.15)]'
-                  }`}
-                >
-                  <div className="text-[10px] tracking-[0.25em] uppercase text-white/60">
-                    {humanPlayers[revealIndex].name}
-                  </div>
 
-                  {humanPlayers[revealIndex].role === 'mr_white' ? (
-                    <>
-                      <div className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-[0_0_25px_rgba(255,255,255,0.5)]">
-                        <Ghost size={30} />
-                      </div>
-                      <div className="space-y-2">
-                        <div className="text-[10px] tracking-[0.3em] uppercase text-white/60">
-                          You Are
-                        </div>
-                        <div className="text-3xl font-bold tracking-[0.25em] text-white">
-                          MR. WHITE
-                        </div>
-                        <div className="inline-block mt-1 px-3 py-1 rounded-full bg-black/50 border border-white/20 text-[10px] tracking-[0.2em] text-white/70">
-                          NO SECRET WORD
-                        </div>
-                      </div>
-                      <p className="text-xs text-white/70 leading-relaxed">
-                        Listen closely to other players&apos; clues, blend in, and figure
-                        out the secret word.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <div className="w-16 h-16 rounded-2xl bg-cyan-500/15 border border-cyan-400/45 flex items-center justify-center shadow-[0_0_25px_rgba(6,182,212,0.2)]">
-                        <span
-                          className="text-3xl leading-none"
-                          role="img"
-                          aria-label={humanPlayers[revealIndex].word || 'Word icon'}
-                        >
-                          {humanPlayers[revealIndex].wordIcon}
-                        </span>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="text-[10px] tracking-[0.3em] uppercase text-cyan-300/80">
-                          Your Secret Word
-                        </div>
-                        <div className="flex items-center justify-center gap-2.5 py-1">
-                          <span className="text-2xl leading-none" aria-hidden="true">
-                            {humanPlayers[revealIndex].wordIcon}
-                          </span>
-                          <span className="text-3xl sm:text-4xl font-semibold tracking-[0.12em] text-white">
-                            {humanPlayers[revealIndex].word}
-                          </span>
-                        </div>
-                      </div>
-                      <p className="text-xs text-white/65 leading-relaxed">
-                        Give a subtle clue so allies trust you—without giving the word
-                        away to Mr. White.
-                      </p>
-                    </>
-                  )}
-
-                  <button
-                    onClick={handleNextReveal}
-                    className="w-full py-4 rounded-xl bg-white text-black font-semibold text-xs tracking-[0.25em] uppercase hover:bg-gray-200 transition-colors"
-                  >
-                    {revealIndex + 1 < humanPlayers.length
-                      ? 'HIDE & PASS TO NEXT'
-                      : 'HIDE & SHOW ALL PLAYERS'}
+                    {hasViewed ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-white/45 text-[9px] font-semibold tracking-[0.16em] uppercase shrink-0">
+                        <CheckCircle2 size={11} /> Seen
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-white/80 text-[9px] font-semibold tracking-[0.16em] uppercase shrink-0">
+                        <Eye size={11} /> View
+                      </span>
+                    )}
                   </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                );
+              })}
+            </div>
 
             {hasBotsInMatch && (
-              <div className="mt-6 text-[10px] tracking-[0.2em] text-white/40 uppercase flex items-center gap-2">
+              <div className="text-[10px] tracking-[0.18em] text-white/45 uppercase flex items-center justify-center gap-2 pt-1">
                 <CpuBadge compact />
                 <span>Computer players received their roles secretly</span>
               </div>
             )}
-          </div>
+
+            {/* Start Discussion Action */}
+            <div className="mt-auto pt-4 border-t border-white/10 space-y-2.5">
+              <button
+                type="button"
+                onClick={handleProceedToBoard}
+                disabled={!allHumansViewed}
+                className={`w-full py-4 rounded-xl font-semibold text-xs tracking-[0.25em] uppercase transition-all flex items-center justify-center gap-2 ${
+                  allHumansViewed
+                    ? 'bg-white text-black hover:bg-gray-200 shadow-[0_0_25px_rgba(255,255,255,0.2)]'
+                    : 'bg-white/5 border border-white/10 text-white/35 cursor-not-allowed'
+                }`}
+              >
+                <Play size={15} />
+                {allHumansViewed
+                  ? 'START DISCUSSION — SHOW ALL PLAYERS'
+                  : `WAITING FOR ${humanPlayers.length - viewedPlayerIds.length} MORE PLAYER${
+                      humanPlayers.length - viewedPlayerIds.length > 1 ? 'S' : ''
+                    }`}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPhase('SETUP')}
+                className="w-full py-2 text-[10px] tracking-[0.22em] text-white/35 hover:text-white/75 uppercase transition-colors"
+              >
+                Back to Setup
+              </button>
+            </div>
+
+            {/* Word / Role Reveal Popup Modal */}
+            <AnimatePresence>
+              {activeRevealPlayer && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={handleCloseRevealPopup}
+                  className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
+                >
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.92, y: 12 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.92, y: 12 }}
+                    transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+                    onClick={(e) => e.stopPropagation()}
+                    className={`w-full max-w-sm rounded-3xl p-7 sm:p-8 flex flex-col items-center text-center gap-6 border shadow-2xl relative ${
+                      activeRevealPlayer.role === 'mr_white'
+                        ? 'bg-gradient-to-b from-[#1e1e26] to-[#0c0c10] border-white/50 shadow-[0_0_50px_rgba(255,255,255,0.16)]'
+                        : 'bg-gradient-to-b from-[#0f1d24] to-[#0b0c10] border-cyan-400/45 shadow-[0_0_50px_rgba(6,182,212,0.18)]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={handleCloseRevealPopup}
+                      className="absolute top-4 right-4 text-white/45 hover:text-white p-1.5 rounded-full hover:bg-white/10 transition-colors"
+                      aria-label="Hide word"
+                    >
+                      <X size={18} />
+                    </button>
+
+                    <div className="text-[11px] tracking-[0.26em] uppercase text-white/65 font-medium">
+                      {activeRevealPlayer.name}
+                    </div>
+
+                    {activeRevealPlayer.role === 'mr_white' ? (
+                      <>
+                        <div className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-[0_0_25px_rgba(255,255,255,0.45)]">
+                          <Ghost size={30} />
+                        </div>
+                        <div className="space-y-2">
+                          <div className="text-[10px] tracking-[0.3em] uppercase text-white/60">
+                            You Are
+                          </div>
+                          <div className="text-3xl font-bold tracking-[0.25em] text-white">
+                            MR. WHITE
+                          </div>
+                          <div className="inline-block mt-1 px-3 py-1 rounded-full bg-black/50 border border-white/25 text-[10px] tracking-[0.2em] text-white/75">
+                            NO SECRET WORD
+                          </div>
+                        </div>
+                        <p className="text-xs text-white/70 leading-relaxed">
+                          Listen closely to other players&apos; clues, blend in, and avoid
+                          getting eliminated!
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <div className="w-16 h-16 rounded-2xl bg-cyan-500/15 border border-cyan-400/45 flex items-center justify-center shadow-[0_0_25px_rgba(6,182,212,0.2)]">
+                          <span
+                            className="text-3xl leading-none"
+                            role="img"
+                            aria-label={activeRevealPlayer.word || 'Word icon'}
+                          >
+                            {activeRevealPlayer.wordIcon}
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="text-[10px] tracking-[0.3em] uppercase text-cyan-300/80">
+                            Your Secret Word
+                          </div>
+                          <div className="flex items-center justify-center gap-2.5 py-1">
+                            <span className="text-2xl leading-none" aria-hidden="true">
+                              {activeRevealPlayer.wordIcon}
+                            </span>
+                            <span className="text-3xl sm:text-4xl font-semibold tracking-[0.12em] text-white">
+                              {activeRevealPlayer.word}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-xs text-white/65 leading-relaxed">
+                          Give a subtle clue so allies trust you—without giving the word
+                          away to Mr. White.
+                        </p>
+                      </>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleCloseRevealPopup}
+                      className="w-full py-4 rounded-xl bg-white text-black font-semibold text-xs tracking-[0.25em] uppercase hover:bg-gray-200 transition-colors"
+                    >
+                      GOT IT — HIDE
+                    </button>
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
         )}
 
         {/* ================= UNIFIED PLAYERS BOARD PHASE ================= */}
@@ -1129,7 +1195,7 @@ export default function MrWhiteGame({
           </motion.div>
         )}
 
-        {/* ================= ELIMINATION & MR. WHITE GUESS ================= */}
+        {/* ================= ELIMINATION REVEAL ================= */}
         {playMode === 'offline' && phase === 'ELIMINATION' && eliminatedPlayer && (
           <motion.div
             initial={{ opacity: 0, scale: 0.94 }}
@@ -1155,107 +1221,23 @@ export default function MrWhiteGame({
                 {getRoleBadge(eliminatedPlayer.role).label}
               </div>
 
-              {/* Mr. White Final Guess Flow */}
-              {eliminatedPlayer.role === 'mr_white' ? (
-                <div className="pt-4 border-t border-white/10 space-y-4">
-                  <div className="text-xs tracking-[0.2em] uppercase text-white/80 font-medium">
-                    Mr. White&apos;s Last Chance
-                  </div>
-
-                  {!mrWhiteGuessResult ? (
-                    eliminatedPlayer.isBot ? (
-                      <div className="py-4 space-y-3">
-                        <div className="flex justify-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-white animate-bounce" />
-                          <span
-                            className="w-2 h-2 rounded-full bg-white animate-bounce"
-                            style={{ animationDelay: '0.15s' }}
-                          />
-                          <span
-                            className="w-2 h-2 rounded-full bg-white animate-bounce"
-                            style={{ animationDelay: '0.3s' }}
-                          />
-                        </div>
-                        <p className="text-xs text-white/60">
-                          {eliminatedPlayer.name} is guessing the secret word...
-                        </p>
-                      </div>
-                    ) : (
-                      <form onSubmit={submitMrWhiteGuess} className="space-y-3">
-                        <p className="text-xs text-white/55">
-                          Guess the Civilians&apos; secret word correctly to steal the
-                          win!
-                        </p>
-                        <input
-                          type="text"
-                          value={mrWhiteGuessInput}
-                          onChange={(e) => setMrWhiteGuessInput(e.target.value)}
-                          placeholder="Enter your guess..."
-                          autoFocus
-                          className="w-full bg-black/60 border border-white/30 rounded-xl px-4 py-3 text-center text-sm tracking-[0.15em] text-white placeholder:text-white/30 focus:outline-none focus:border-white"
-                        />
-                        <button
-                          type="submit"
-                          disabled={!mrWhiteGuessInput.trim()}
-                          className="w-full py-3.5 rounded-xl bg-white text-black font-semibold text-xs tracking-[0.25em] uppercase hover:bg-gray-200 transition-colors disabled:opacity-30"
-                        >
-                          LOCK IN GUESS
-                        </button>
-                      </form>
-                    )
-                  ) : (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="space-y-4"
-                    >
-                      <div className="bg-black/50 border border-white/15 rounded-xl p-4">
-                        <div className="text-[10px] tracking-[0.2em] text-white/45 uppercase mb-1">
-                          Submitted Guess
-                        </div>
-                        <div className="text-lg font-semibold tracking-[0.15em] text-white">
-                          &ldquo;{mrWhiteGuessResult.guess}&rdquo;
-                        </div>
-                      </div>
-
-                      {mrWhiteGuessResult.correct ? (
-                        <div className="text-xs font-semibold tracking-[0.2em] uppercase text-emerald-400">
-                          EXACT MATCH! MR. WHITE STEALS THE WIN!
-                        </div>
-                      ) : (
-                        <div className="text-xs font-semibold tracking-[0.2em] uppercase text-red-400">
-                          WRONG GUESS! MR. WHITE IS OUT!
-                        </div>
-                      )}
-
-                      <button
-                        onClick={resolveAfterElimination}
-                        className="w-full py-3.5 rounded-xl bg-white text-black font-semibold text-xs tracking-[0.25em] uppercase hover:bg-gray-200 transition-colors"
-                      >
-                        {mrWhiteGuessResult.correct || checkWinCondition(players)
-                          ? 'VIEW FINAL RESULTS'
-                          : 'BACK TO PLAYERS'}
-                      </button>
-                    </motion.div>
-                  )}
-                </div>
-              ) : (
-                <div className="pt-4 border-t border-white/10 space-y-4">
-                  <p className="text-xs text-white/55">
-                    {eliminatedPlayer.role === 'undercover'
+              <div className="pt-4 border-t border-white/10 space-y-4">
+                <p className="text-xs text-white/65 leading-relaxed">
+                  {eliminatedPlayer.role === 'mr_white'
+                    ? 'Mr. White has been caught and eliminated!'
+                    : eliminatedPlayer.role === 'undercover'
                       ? 'An Undercover agent has been exposed!'
                       : 'An innocent Civilian was eliminated.'}
-                  </p>
-                  <button
-                    onClick={resolveAfterElimination}
-                    className="w-full py-3.5 rounded-xl bg-white text-black font-semibold text-xs tracking-[0.25em] uppercase hover:bg-gray-200 transition-colors"
-                  >
-                    {checkWinCondition(players)
-                      ? 'VIEW FINAL RESULTS'
-                      : 'BACK TO PLAYERS'}
-                  </button>
-                </div>
-              )}
+                </p>
+                <button
+                  onClick={resolveAfterElimination}
+                  className="w-full py-3.5 rounded-xl bg-white text-black font-semibold text-xs tracking-[0.25em] uppercase hover:bg-gray-200 transition-colors"
+                >
+                  {checkWinCondition(players)
+                    ? 'VIEW FINAL RESULTS'
+                    : 'BACK TO PLAYERS'}
+                </button>
+              </div>
             </div>
           </motion.div>
         )}

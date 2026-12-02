@@ -256,18 +256,18 @@ export const HOW_TO_PLAY_GUIDES: Record<HowToPlayGameId, HowToPlayGuide> = {
     steps: [
       {
         label: 'Secret Words',
-        text: 'Civilians all share the same secret word, an optional Undercover gets a closely related word, and Mr. White gets no word at all.',
+        text: 'Civilians all share the same secret word, an optional Undercover gets a closely related word, and Mr. White gets no word at all. Offline, tap your own name from the list to view your popup privately.',
       },
       {
         label: 'Clues & Discussion',
         text: 'Take turns giving a subtle spoken clue (in person or on a call) without making the word too obvious to Mr. White.',
       },
       {
-        label: 'Eliminate',
-        text: 'Click any player on the board to eliminate the prime suspect. Eliminated players are marked red and their role is revealed.',
+        label: 'Vote & Eliminate',
+        text: 'Online, every alive player (including the host) votes on the board and the host eliminates the most-voted player. Eliminated players are marked red and their role is revealed.',
       },
     ],
-    tip: 'If Mr. White gets eliminated, they get one last chance to guess the Civilians’ secret word and steal the win!',
+    tip: 'Once Mr. White is eliminated, they are out immediately—no final word guess! Blend in carefully without sounding too vague or too specific.',
   },
 
   battleship: {

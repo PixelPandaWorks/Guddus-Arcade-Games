@@ -31,6 +31,7 @@ import {
   getDoc,
   setDoc,
   updateDoc,
+  deleteField,
   onSnapshot,
   serverTimestamp,
   writeBatch,
@@ -47,8 +48,6 @@ import {
   shuffleArray,
   pickFirstSpeaker,
   generateCpuRoundClues,
-  isMrWhiteGuessCorrect,
-  pickBotMrWhiteGuess,
   checkWinCondition,
 } from '../utils/mrWhiteLogic';
 
@@ -206,8 +205,6 @@ export default function MrWhiteOnline({
   const [hostVault, setHostVault] = useState<HostVaultDoc | null>(null);
 
   const [hideMyWord, setHideMyWord] = useState(false);
-  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
-  const [mrWhiteGuessInput, setMrWhiteGuessInput] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -313,12 +310,6 @@ export default function MrWhiteOnline({
     return () => unsub();
   }, [gameId, user, isHost, game?.matchNumber]);
 
-  // Reset local selection / guess input when phase or round changes
-  useEffect(() => {
-    setSelectedTargetId(null);
-    setMrWhiteGuessInput('');
-  }, [game?.phase, game?.round, game?.matchNumber]);
-
   // Unified roster list (humans + CPUs)
   const roster = useMemo(() => {
     if (!game) return [];
@@ -347,91 +338,46 @@ export default function MrWhiteOnline({
     [roster, game?.firstSpeakerId]
   );
 
-  const selectedTarget = useMemo(
-    () => roster.find((p) => p.id === selectedTargetId && p.isAlive) || null,
-    [roster, selectedTargetId]
-  );
-
-  const suspectCounts = useMemo(() => {
-    const map: Record<string, string[]> = {};
-    if (!game?.suspectVotes) return map;
+  const voteSummary = useMemo(() => {
+    const counts: Record<string, string[]> = {};
     const aliveIds = new Set(aliveRoster.map((p) => p.id));
-    (Object.entries(game.suspectVotes) as [string, string][]).forEach(
-      ([voterUid, targetId]) => {
-        if (!aliveIds.has(voterUid) || !aliveIds.has(targetId)) return;
-        if (!map[targetId]) map[targetId] = [];
-        map[targetId].push(game.playerNames[voterUid] || 'PLAYER');
-      }
-    );
-    return map;
+    let totalVotesCast = 0;
+
+    if (game?.suspectVotes) {
+      (Object.entries(game.suspectVotes) as [string, string][]).forEach(
+        ([voterUid, targetId]) => {
+          if (!aliveIds.has(voterUid) || !aliveIds.has(targetId)) return;
+          if (!counts[targetId]) counts[targetId] = [];
+          counts[targetId].push(game.playerNames[voterUid] || 'PLAYER');
+          totalVotesCast += 1;
+        }
+      );
+    }
+
+    let maxVotes = 0;
+    Object.values(counts).forEach((voters) => {
+      if (voters.length > maxVotes) maxVotes = voters.length;
+    });
+
+    const topCandidates =
+      maxVotes > 0
+        ? aliveRoster.filter((p) => (counts[p.id]?.length || 0) === maxVotes)
+        : [];
+
+    const leadingTarget = topCandidates.length === 1 ? topCandidates[0] : null;
+    const isTie = topCandidates.length > 1;
+    const aliveHumanCount = aliveRoster.filter((p) => !p.isBot).length;
+
+    return {
+      counts,
+      maxVotes,
+      topCandidates,
+      leadingTarget,
+      isTie,
+      totalVotesCast,
+      aliveHumanCount,
+    };
   }, [game?.suspectVotes, game?.playerNames, aliveRoster]);
-
-  // --- Host Automation: Validate Human Mr. White Guess OR Run Bot Mr. White Guess ---
-  useEffect(() => {
-    if (
-      !isHost ||
-      !game ||
-      !gameId ||
-      !hostVault ||
-      game.phase !== 'elimination' ||
-      !game.pendingMrWhiteGuess
-    ) {
-      return;
-    }
-
-    const pending = game.pendingMrWhiteGuess;
-
-    // Case A: Human Mr. White submitted a guess -> Host verifies it immediately
-    if (!pending.isBot && pending.guess !== null && pending.correct === null) {
-      const correct = isMrWhiteGuessCorrect(pending.guess, hostVault.civilian);
-      const path = `mr_white_games/${gameId}`;
-      updateDoc(doc(db, 'mr_white_games', gameId), {
-        pendingMrWhiteGuess: {
-          ...pending,
-          correct,
-        },
-        updatedAt: serverTimestamp(),
-      }).catch((err) => logFirestoreError(err, OperationType.UPDATE, path));
-      return;
-    }
-
-    // Case B: CPU Mr. White was eliminated -> Host picks a guess after 1.2s
-    if (pending.isBot && pending.guess === null && pending.correct === null) {
-      const pair =
-        MR_WHITE_WORD_PAIRS.find((p) => p.id === hostVault.pairId) || {
-          id: hostVault.pairId,
-          category: 'OBJECTS' as const,
-          civilian: hostVault.civilian,
-          undercover: hostVault.undercover,
-          civilianIcon: hostVault.civilianIcon,
-          undercoverIcon: hostVault.undercoverIcon,
-          civilianClues: [],
-          undercoverClues: [],
-          bluffClues: [],
-        };
-      const effectivePair = {
-        ...pair,
-        civilian: hostVault.civilian,
-        undercover: hostVault.undercover,
-      };
-
-      const timer = setTimeout(() => {
-        const botGuess = pickBotMrWhiteGuess(effectivePair, game.round);
-        const correct = isMrWhiteGuessCorrect(botGuess, hostVault.civilian);
-        const path = `mr_white_games/${gameId}`;
-        updateDoc(doc(db, 'mr_white_games', gameId), {
-          pendingMrWhiteGuess: {
-            ...pending,
-            guess: botGuess,
-            correct,
-          },
-          updatedAt: serverTimestamp(),
-        }).catch((err) => logFirestoreError(err, OperationType.UPDATE, path));
-      }, 1200);
-
-      return () => clearTimeout(timer);
-    }
-  }, [isHost, game, gameId, hostVault]);
 
   // --- Auth Handler ---
   const handleSetAlias = async (e: React.FormEvent) => {
@@ -607,7 +553,6 @@ export default function MrWhiteOnline({
     setGame(null);
     setMySecret(null);
     setHostVault(null);
-    setSelectedTargetId(null);
     setError(null);
   };
 
@@ -693,7 +638,7 @@ export default function MrWhiteOnline({
     try {
       const prevUsedPairIds = hostVault?.usedPairIds || [];
       const pair = pickWordPair(game.category, prevUsedPairIds);
-      const nextUsedPairIds = [...prevUsedPairIds.slice(-20), pair.id];
+      const nextUsedPairIds = [...prevUsedPairIds.slice(-44), pair.id];
       const nextMatchNumber = (game.matchNumber || 0) + 1;
 
       // Normalize roleMode in case player count changed
@@ -815,29 +760,21 @@ export default function MrWhiteOnline({
     }
   };
 
-  // --- Player Action: Toggle Suspect Marker on Board ---
+  // --- Player Action (Host & Non-Host): Cast / Toggle Vote on Board ---
   const handleCardClick = async (targetId: string) => {
-    if (!game || !gameId || !user) return;
-    if (isHost) {
-      setSelectedTargetId((prev) => (prev === targetId ? null : targetId));
-      return;
-    }
+    if (!game || !gameId || !user || game.phase !== 'board') return;
 
-    // Non-host alive player can mark who they suspect on the live board
+    // Every alive player (including the host) votes identically as a normal player
     const amAlive = !game.eliminatedIds.includes(user.uid);
-    if (!amAlive || targetId === user.uid) return;
+    const targetAlive = !game.eliminatedIds.includes(targetId);
+    if (!amAlive || !targetAlive || targetId === user.uid) return;
 
-    const nextVotes = { ...(game.suspectVotes || {}) };
-    if (nextVotes[user.uid] === targetId) {
-      delete nextVotes[user.uid];
-    } else {
-      nextVotes[user.uid] = targetId;
-    }
+    const isRemoving = game.suspectVotes?.[user.uid] === targetId;
 
     const path = `mr_white_games/${gameId}`;
     try {
       await updateDoc(doc(db, 'mr_white_games', gameId), {
-        suspectVotes: nextVotes,
+        [`suspectVotes.${user.uid}`]: isRemoving ? deleteField() : targetId,
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
@@ -845,15 +782,16 @@ export default function MrWhiteOnline({
     }
   };
 
-  // --- Host Action: Eliminate Selected Player ---
-  const handleEliminateSelected = async () => {
-    if (!isHost || !game || !gameId || !hostVault || !selectedTarget || busyAction) return;
+  // --- Host Action: Eliminate Most-Voted Player ---
+  const handleEliminateTopVoted = async () => {
+    const target = voteSummary.leadingTarget;
+    if (!isHost || !game || !gameId || !hostVault || !target || busyAction) return;
     setBusyAction(true);
     setError(null);
     const path = `mr_white_games/${gameId}`;
 
     try {
-      const targetId = selectedTarget.id;
+      const targetId = target.id;
       const role = hostVault.roles[targetId] || 'civilian';
       const nextEliminated = [...game.eliminatedIds, targetId];
       const nextRevealedRoles: Record<string, PlayerRole> = {
@@ -861,59 +799,17 @@ export default function MrWhiteOnline({
         [targetId]: role,
       };
 
-      const pendingGuess: PendingMrWhiteGuess | null =
-        role === 'mr_white'
-          ? {
-              playerId: targetId,
-              playerName: selectedTarget.name,
-              isBot: selectedTarget.isBot,
-              guess: null,
-              correct: null,
-            }
-          : null;
-
       await updateDoc(doc(db, 'mr_white_games', gameId), {
         phase: 'elimination',
         eliminatedIds: nextEliminated,
         revealedRoles: nextRevealedRoles,
         lastEliminatedId: targetId,
-        pendingMrWhiteGuess: pendingGuess,
+        pendingMrWhiteGuess: null,
         updatedAt: serverTimestamp(),
       });
-      setSelectedTargetId(null);
     } catch (err) {
       logFirestoreError(err, OperationType.UPDATE, path);
       setError('Failed to eliminate player.');
-    } finally {
-      setBusyAction(false);
-    }
-  };
-
-  // --- Eliminated Human Mr. White Submits Guess ---
-  const submitHumanMrWhiteGuess = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!game || !gameId || !user || !game.pendingMrWhiteGuess || busyAction) return;
-    const trimmed = mrWhiteGuessInput.trim().slice(0, 60);
-    if (!trimmed) return;
-
-    setBusyAction(true);
-    setError(null);
-    const path = `mr_white_games/${gameId}`;
-
-    try {
-      await updateDoc(doc(db, 'mr_white_games', gameId), {
-        pendingMrWhiteGuess: {
-          playerId: game.pendingMrWhiteGuess.playerId,
-          playerName: game.pendingMrWhiteGuess.playerName,
-          isBot: false,
-          guess: trimmed,
-          correct: null,
-        },
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      logFirestoreError(err, OperationType.UPDATE, path);
-      setError('Could not submit guess. Try again.');
     } finally {
       setBusyAction(false);
     }
@@ -933,20 +829,6 @@ export default function MrWhiteOnline({
         undercover: game.matchHasUndercover ? hostVault.undercover : null,
         undercoverIcon: game.matchHasUndercover ? hostVault.undercoverIcon : null,
       };
-
-      // Case 1: Eliminated Mr. White guessed correctly -> steals the win!
-      if (game.pendingMrWhiteGuess?.correct) {
-        await updateDoc(doc(db, 'mr_white_games', gameId), {
-          status: 'finished',
-          phase: 'gameover',
-          winner: 'mr_white',
-          winReason: `${game.pendingMrWhiteGuess.playerName} correctly guessed "${hostVault.civilian}" and stole the victory!`,
-          revealedRoles: hostVault.roles,
-          revealedWords,
-          updatedAt: serverTimestamp(),
-        });
-        return;
-      }
 
       // Build current Player[] snapshot from hostVault to check win condition
       const eliminatedSet = new Set(game.eliminatedIds);
@@ -1671,12 +1553,18 @@ export default function MrWhiteOnline({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {roster.map((player) => {
             const isEliminated = !player.isAlive;
-            const isHostSelected = isHost && selectedTargetId === player.id && player.isAlive;
-            const isMySuspect = !isHost && mySuspectId === player.id && player.isAlive;
+            const isMyVote = mySuspectId === player.id && player.isAlive;
             const revealedRole = game.revealedRoles[player.id];
             const roleBadge = revealedRole ? getRoleBadge(revealedRole) : null;
             const botClue = player.isBot ? game.cpuClues?.[player.id] : null;
-            const votersForPlayer = suspectCounts[player.id] || [];
+            const votersForPlayer = voteSummary.counts[player.id] || [];
+            const voteCount = votersForPlayer.length;
+            const isTopLeader =
+              Boolean(voteSummary.leadingTarget) &&
+              voteSummary.leadingTarget?.id === player.id;
+            const isTiedTop =
+              voteSummary.isTie &&
+              voteSummary.topCandidates.some((c) => c.id === player.id);
 
             if (isEliminated) {
               return (
@@ -1713,8 +1601,7 @@ export default function MrWhiteOnline({
               );
             }
 
-            const canClick =
-              isHost || (!amEliminated && player.id !== user.uid);
+            const canClick = !amEliminated && player.id !== user.uid;
 
             return (
               <button
@@ -1723,46 +1610,68 @@ export default function MrWhiteOnline({
                 disabled={!canClick}
                 onClick={() => handleCardClick(player.id)}
                 className={`p-4 rounded-2xl border text-left transition-all flex flex-col gap-2.5 ${
-                  isHostSelected
-                    ? 'bg-red-500/15 border-red-400 text-white shadow-[0_0_24px_rgba(239,68,68,0.25)] scale-[1.01]'
-                    : isMySuspect
-                      ? 'bg-amber-500/15 border-amber-400/70 text-white'
-                      : 'bg-white/[0.04] border-white/15 text-white hover:border-white/40 hover:bg-white/[0.07]'
+                  isTopLeader
+                    ? 'bg-red-500/15 border-red-400 text-white shadow-[0_0_24px_rgba(239,68,68,0.25)]'
+                    : isTiedTop
+                      ? 'bg-amber-500/15 border-amber-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.18)]'
+                      : isMyVote
+                        ? 'bg-cyan-500/15 border-cyan-400/70 text-white'
+                        : 'bg-white/[0.04] border-white/15 text-white hover:border-white/40 hover:bg-white/[0.07]'
                 } ${!canClick ? 'cursor-default' : ''}`}
               >
                 <div className="flex items-center justify-between gap-2 w-full">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={`w-2 h-2 rounded-full shrink-0 ${
-                        isHostSelected
+                        isTopLeader
                           ? 'bg-red-400 animate-pulse'
-                          : 'bg-emerald-400'
+                          : isTiedTop
+                            ? 'bg-amber-400 animate-pulse'
+                            : 'bg-emerald-400'
                       }`}
                     />
                     <span className="text-sm font-medium tracking-[0.16em] truncate">
                       {player.name}
                     </span>
                     {player.isBot && <CpuBadge compact />}
+                    {player.id === game.hostId && (
+                      <span className="text-[8px] px-1.5 py-0.5 rounded bg-white/15 text-white/80 tracking-[0.14em] uppercase shrink-0">
+                        HOST
+                      </span>
+                    )}
                     {player.id === user.uid && (
-                      <span className="text-[8px] px-1.5 py-0.5 rounded bg-white/10 text-white/60 tracking-[0.14em] uppercase shrink-0">
+                      <span className="text-[8px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 tracking-[0.14em] uppercase shrink-0">
                         YOU
                       </span>
                     )}
                   </div>
 
-                  {isHostSelected ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-500 text-white text-[9px] font-bold tracking-[0.14em] uppercase shrink-0">
-                      <CheckCircle2 size={10} /> Selected
-                    </span>
-                  ) : isMySuspect ? (
-                    <span className="px-2 py-0.5 rounded bg-amber-500/30 border border-amber-400/50 text-amber-200 text-[9px] font-semibold tracking-[0.14em] uppercase shrink-0">
-                      Suspect
-                    </span>
-                  ) : (
-                    <span className="text-[9px] tracking-[0.16em] text-white/35 uppercase shrink-0">
-                      ALIVE
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isMyVote && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-[9px] font-semibold tracking-[0.12em] uppercase">
+                        <CheckCircle2 size={10} /> Your Vote
+                      </span>
+                    )}
+                    {voteCount > 0 ? (
+                      <span
+                        className={`px-2 py-0.5 rounded border text-[9px] font-bold tracking-[0.14em] uppercase ${
+                          isTopLeader
+                            ? 'bg-red-500 text-white border-red-400'
+                            : isTiedTop
+                              ? 'bg-amber-500/30 text-amber-200 border-amber-400/60'
+                              : 'bg-white/10 text-white/85 border-white/25'
+                        }`}
+                      >
+                        {voteCount} {voteCount === 1 ? 'VOTE' : 'VOTES'}
+                      </span>
+                    ) : (
+                      !isMyVote && (
+                        <span className="text-[9px] tracking-[0.16em] text-white/35 uppercase">
+                          ALIVE
+                        </span>
+                      )
+                    )}
+                  </div>
                 </div>
 
                 {/* CPU Clue Display */}
@@ -1778,16 +1687,20 @@ export default function MrWhiteOnline({
                   </div>
                 )}
 
-                {/* Live Suspect Marks from Call Members */}
+                {/* Live Vote Breakdown */}
                 {votersForPlayer.length > 0 && (
                   <div className="flex items-center flex-wrap gap-1 pt-1 border-t border-white/10 w-full">
-                    <span className="text-[9px] tracking-[0.12em] text-amber-300/80 uppercase mr-1">
-                      Suspected by:
+                    <span className="text-[9px] tracking-[0.12em] text-white/55 uppercase mr-1">
+                      Voted by:
                     </span>
                     {votersForPlayer.map((voterName, idx) => (
                       <span
                         key={`${voterName}-${idx}`}
-                        className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-[8px] tracking-[0.1em] text-amber-200"
+                        className={`px-1.5 py-0.5 rounded border text-[8px] tracking-[0.1em] ${
+                          isTopLeader
+                            ? 'bg-red-500/20 border-red-400/40 text-red-200'
+                            : 'bg-amber-500/15 border-amber-400/30 text-amber-200'
+                        }`}
                       >
                         {voterName}
                       </span>
@@ -1807,45 +1720,87 @@ export default function MrWhiteOnline({
 
         {/* Elimination Action Bar */}
         <div className="mt-auto pt-4 border-t border-white/10 space-y-3">
+          {/* Live Vote Count Summary */}
+          <div className="flex items-center justify-between text-[10px] tracking-[0.18em] text-white/50 uppercase px-1">
+            <span>
+              Votes Cast: {voteSummary.totalVotesCast} / {voteSummary.aliveHumanCount}
+            </span>
+            {voteSummary.leadingTarget && (
+              <span className="text-red-300 font-semibold">
+                Leading: {voteSummary.leadingTarget.name} ({voteSummary.maxVotes})
+              </span>
+            )}
+            {voteSummary.isTie && (
+              <span className="text-amber-300 font-semibold">
+                Tied ({voteSummary.maxVotes} each)
+              </span>
+            )}
+          </div>
+
           {isHost ? (
-            selectedTarget ? (
+            voteSummary.leadingTarget ? (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-center gap-2 text-xs text-white/75">
-                  <span className="text-white/50">Selected for elimination:</span>
+                  <span className="text-white/50">Most votes:</span>
                   <span className="font-semibold tracking-[0.16em] text-red-300">
-                    {selectedTarget.name}
+                    {voteSummary.leadingTarget.name}
                   </span>
-                  {selectedTarget.isBot && <CpuBadge compact />}
+                  {voteSummary.leadingTarget.isBot && <CpuBadge compact />}
+                  <span className="text-white/45 font-mono text-[11px]">
+                    ({voteSummary.maxVotes}{' '}
+                    {voteSummary.maxVotes === 1 ? 'vote' : 'votes'})
+                  </span>
                 </div>
                 <button
                   type="button"
-                  onClick={handleEliminateSelected}
+                  onClick={handleEliminateTopVoted}
                   disabled={busyAction}
                   className="w-full py-4 rounded-xl bg-red-500 text-white font-semibold text-xs tracking-[0.26em] uppercase hover:bg-red-400 transition-colors disabled:opacity-40 flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(239,68,68,0.3)]"
                 >
                   <UserX size={16} />{' '}
-                  {busyAction ? 'ELIMINATING...' : `ELIMINATE ${selectedTarget.name}`}
+                  {busyAction
+                    ? 'ELIMINATING...'
+                    : `ELIMINATE ${voteSummary.leadingTarget.name}`}
                 </button>
               </div>
-            ) : (
+            ) : voteSummary.isTie ? (
               <div className="space-y-2.5">
-                <div className="text-center text-xs text-white/45 py-1">
-                  Discuss on call, then click a player&apos;s name and click Eliminate.
+                <div className="text-center text-xs text-amber-300/90 bg-amber-500/10 border border-amber-500/30 rounded-xl py-2.5 px-4">
+                  Vote tied between{' '}
+                  <strong>
+                    {voteSummary.topCandidates.map((p) => p.name).join(' & ')}
+                  </strong>{' '}
+                  ({voteSummary.maxVotes} votes each). Change votes to break the tie.
                 </div>
                 <button
                   type="button"
                   disabled
                   className="w-full py-4 rounded-xl bg-white/5 border border-white/10 text-white/30 font-semibold text-xs tracking-[0.26em] uppercase cursor-not-allowed flex items-center justify-center gap-2"
                 >
-                  <UserX size={16} /> ELIMINATE PLAYER
+                  <UserX size={16} /> TIE — WAITING FOR REVOTE
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="text-center text-xs text-white/50 py-1">
+                  {amEliminated
+                    ? 'Waiting for alive players to vote. Most-voted player will be eliminated.'
+                    : 'Everyone (including you) taps a player above to vote. Most-voted player is eliminated.'}
+                </div>
+                <button
+                  type="button"
+                  disabled
+                  className="w-full py-4 rounded-xl bg-white/5 border border-white/10 text-white/30 font-semibold text-xs tracking-[0.26em] uppercase cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  <UserX size={16} /> WAITING FOR VOTES
                 </button>
               </div>
             )
           ) : (
-            <div className="text-center text-xs text-white/50 bg-white/[0.03] border border-white/10 rounded-xl py-3.5 px-4">
+            <div className="text-center text-xs text-white/55 bg-white/[0.03] border border-white/10 rounded-xl py-3.5 px-4">
               {amEliminated
                 ? 'You have been eliminated. Watch the remaining rounds live!'
-                : 'Discuss on call • Tap any player to mark your suspect • Host confirms elimination'}
+                : 'Discuss on call • Tap any player above to cast your vote • Host eliminates the most-voted player'}
             </div>
           )}
 
@@ -1872,15 +1827,11 @@ export default function MrWhiteOnline({
     );
   }
 
-  // ================= VIEW 5: ONLINE ELIMINATION & MR. WHITE LAST CHANCE =================
+  // ================= VIEW 5: ONLINE ELIMINATION =================
   if (game.phase === 'elimination' && game.lastEliminatedId) {
     const eliminatedEntry = roster.find((p) => p.id === game.lastEliminatedId);
     const revealedRole = game.revealedRoles[game.lastEliminatedId] || 'civilian';
     const roleBadge = getRoleBadge(revealedRole);
-    const pending = game.pendingMrWhiteGuess;
-    const isMyMrWhiteGuess =
-      Boolean(pending && !pending.isBot && pending.playerId === user.uid && pending.guess === null);
-    const guessResolved = !pending || pending.correct !== null;
 
     return (
       <motion.div
@@ -1907,113 +1858,32 @@ export default function MrWhiteOnline({
             {roleBadge.label}
           </div>
 
-          {revealedRole === 'mr_white' && pending ? (
-            <div className="pt-4 border-t border-white/10 space-y-4">
-              <div className="text-xs tracking-[0.2em] uppercase text-white/80 font-medium">
-                Mr. White&apos;s Last Chance
-              </div>
-
-              {pending.guess === null ? (
-                isMyMrWhiteGuess ? (
-                  <form onSubmit={submitHumanMrWhiteGuess} className="space-y-3">
-                    <p className="text-xs text-white/55">
-                      Guess the Civilians&apos; secret word correctly to steal the win!
-                    </p>
-                    <input
-                      type="text"
-                      value={mrWhiteGuessInput}
-                      onChange={(e) => setMrWhiteGuessInput(e.target.value)}
-                      maxLength={60}
-                      placeholder="Enter your guess..."
-                      autoFocus
-                      className="w-full bg-black/60 border border-white/30 rounded-xl px-4 py-3 text-center text-sm tracking-[0.15em] text-white placeholder:text-white/30 focus:outline-none focus:border-white"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!mrWhiteGuessInput.trim() || busyAction}
-                      className="w-full py-3.5 rounded-xl bg-white text-black font-semibold text-xs tracking-[0.25em] uppercase hover:bg-gray-200 transition-colors disabled:opacity-30"
-                    >
-                      {busyAction ? 'SUBMITTING...' : 'LOCK IN GUESS'}
-                    </button>
-                  </form>
-                ) : (
-                  <div className="py-4 space-y-3">
-                    <div className="flex justify-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-white animate-bounce" />
-                      <span
-                        className="w-2 h-2 rounded-full bg-white animate-bounce"
-                        style={{ animationDelay: '0.15s' }}
-                      />
-                      <span
-                        className="w-2 h-2 rounded-full bg-white animate-bounce"
-                        style={{ animationDelay: '0.3s' }}
-                      />
-                    </div>
-                    <p className="text-xs text-white/60">
-                      Waiting for <strong>{pending.playerName}</strong> to guess the
-                      secret word...
-                    </p>
-                  </div>
-                )
-              ) : (
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="space-y-4"
-                >
-                  <div className="bg-black/50 border border-white/15 rounded-xl p-4">
-                    <div className="text-[10px] tracking-[0.2em] text-white/45 uppercase mb-1">
-                      Submitted Guess
-                    </div>
-                    <div className="text-lg font-semibold tracking-[0.15em] text-white">
-                      &ldquo;{pending.guess}&rdquo;
-                    </div>
-                  </div>
-
-                  {pending.correct === null ? (
-                    <div className="text-xs tracking-[0.18em] uppercase text-white/60">
-                      Verifying guess...
-                    </div>
-                  ) : pending.correct ? (
-                    <div className="text-xs font-semibold tracking-[0.2em] uppercase text-emerald-400">
-                      EXACT MATCH! MR. WHITE STEALS THE WIN!
-                    </div>
-                  ) : (
-                    <div className="text-xs font-semibold tracking-[0.2em] uppercase text-red-400">
-                      WRONG GUESS! MR. WHITE IS OUT!
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </div>
-          ) : (
-            <div className="pt-4 border-t border-white/10">
-              <p className="text-xs text-white/55">
-                {revealedRole === 'undercover'
+          <div className="pt-4 border-t border-white/10">
+            <p className="text-xs text-white/65 leading-relaxed">
+              {revealedRole === 'mr_white'
+                ? 'Mr. White has been caught and eliminated!'
+                : revealedRole === 'undercover'
                   ? 'An Undercover agent has been exposed!'
                   : 'An innocent Civilian was eliminated.'}
-              </p>
-            </div>
-          )}
+            </p>
+          </div>
 
-          {guessResolved && (
-            <div className="pt-2">
-              {isHost ? (
-                <button
-                  type="button"
-                  onClick={handleContinueAfterElimination}
-                  disabled={busyAction}
-                  className="w-full py-3.5 rounded-xl bg-white text-black font-semibold text-xs tracking-[0.25em] uppercase hover:bg-gray-200 transition-colors disabled:opacity-40"
-                >
-                  {busyAction ? 'UPDATING...' : 'CONTINUE'}
-                </button>
-              ) : (
-                <div className="text-[11px] tracking-[0.16em] text-white/45 uppercase">
-                  Waiting for host to continue...
-                </div>
-              )}
-            </div>
-          )}
+          <div className="pt-2">
+            {isHost ? (
+              <button
+                type="button"
+                onClick={handleContinueAfterElimination}
+                disabled={busyAction}
+                className="w-full py-3.5 rounded-xl bg-white text-black font-semibold text-xs tracking-[0.25em] uppercase hover:bg-gray-200 transition-colors disabled:opacity-40"
+              >
+                {busyAction ? 'UPDATING...' : 'CONTINUE'}
+              </button>
+            ) : (
+              <div className="text-[11px] tracking-[0.16em] text-white/45 uppercase">
+                Waiting for host to continue...
+              </div>
+            )}
+          </div>
         </div>
       </motion.div>
     );

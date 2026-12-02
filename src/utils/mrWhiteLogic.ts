@@ -54,15 +54,69 @@ export function shuffleArray<T>(items: T[]): T[] {
   return arr;
 }
 
-export function pickWordPair(category: WordCategory, usedIds: string[]): WordPair {
+const STORAGE_KEY_USED_PAIRS = 'mr_white_used_pairs_v2';
+
+function loadUsedPairIds(): string[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(STORAGE_KEY_USED_PAIRS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((id): id is string => typeof id === 'string');
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return [];
+}
+
+function saveUsedPairIds(ids: string[]): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(STORAGE_KEY_USED_PAIRS, JSON.stringify(ids));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function pickWordPair(category: WordCategory, externalUsedIds: string[] = []): WordPair {
   const pool =
     category === 'ALL'
       ? MR_WHITE_WORD_PAIRS
       : MR_WHITE_WORD_PAIRS.filter((p) => p.category === category);
 
-  const unused = pool.filter((p) => !usedIds.includes(p.id));
-  const candidates = unused.length > 0 ? unused : pool;
-  const chosen = candidates[randomInt(candidates.length)];
+  const storedUsed = loadUsedPairIds();
+  const combinedSet = new Set<string>([...storedUsed, ...externalUsedIds]);
+
+  let unused = pool.filter((p) => !combinedSet.has(p.id));
+  let updatedStored = [...storedUsed];
+
+  if (unused.length === 0) {
+    // All words in this category/pool have been played — reset this pool's history
+    // while keeping the very last played word excluded so it never repeats back-to-back.
+    const poolIds = new Set(pool.map((p) => p.id));
+    const lastPlayedInPool =
+      [...storedUsed].reverse().find((id) => poolIds.has(id)) ??
+      [...externalUsedIds].reverse().find((id) => poolIds.has(id)) ??
+      null;
+
+    updatedStored = storedUsed.filter((id) => !poolIds.has(id));
+    if (lastPlayedInPool && pool.length > 1) {
+      updatedStored.push(lastPlayedInPool);
+      unused = pool.filter((p) => p.id !== lastPlayedInPool);
+    } else {
+      unused = [...pool];
+    }
+  }
+
+  // Shuffle unused candidates with crypto RNG and pick a random entry
+  const shuffledCandidates = shuffleArray(unused);
+  const chosen = shuffledCandidates[randomInt(shuffledCandidates.length)];
+
+  // Persist chosen pair ID so future games/reloads/rooms always draw a fresh random word
+  const nextStored = [...updatedStored.filter((id) => id !== chosen.id), chosen.id];
+  saveUsedPairIds(nextStored);
 
   // Randomly swap civilian/undercover 50% of the time so returning players can't memorize which word is which
   if (randomInt(2) === 1) {
