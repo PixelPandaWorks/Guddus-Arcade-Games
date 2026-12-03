@@ -516,6 +516,37 @@
         "lastShot", "scorecard", "holeSummary", "winnerIds", "matchNumber",
         "createdAt", "updatedAt"
       ]
+    },
+    "SnakesLaddersGame": {
+      "title": "SnakesLaddersGame",
+      "description": "Online 2 to 4 player Snakes & Ladders room with optional CPU bots",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "playerIds": { "type": "array", "items": { "type": "string" } },
+        "playerNames": { "type": "object", "additionalProperties": { "type": "string" } },
+        "botIds": { "type": "array", "items": { "type": "string" } },
+        "botNames": { "type": "object", "additionalProperties": { "type": "string" } },
+        "turnOrder": { "type": "array", "items": { "type": "string" } },
+        "playerColors": { "type": "object", "additionalProperties": { "type": "string" } },
+        "positions": { "type": "object" },
+        "currentTurnIndex": { "type": "number" },
+        "lastDice": { "type": "number" },
+        "consecutiveSixes": { "type": "number" },
+        "lastMove": { "type": "object" },
+        "lastEvent": { "type": "string", "maxLength": 180 },
+        "winnerId": { "type": "string", "maxLength": 128 },
+        "matchNumber": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "status", "hostId", "playerIds", "playerNames", "botIds", "botNames",
+        "turnOrder", "playerColors", "positions", "currentTurnIndex", "lastDice",
+        "consecutiveSixes", "lastMove", "lastEvent", "winnerId", "matchNumber",
+        "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -562,6 +593,10 @@
     "/minigolf_games/{gameId}": {
       "schema": { "$ref": "#/entities/MiniGolfGame" },
       "description": "Online 9-hole Mini Golf game rooms"
+    },
+    "/snakes_ladders_games/{gameId}": {
+      "schema": { "$ref": "#/entities/SnakesLaddersGame" },
+      "description": "Online 2 to 4 player Snakes & Ladders game rooms"
     }
   }
 }

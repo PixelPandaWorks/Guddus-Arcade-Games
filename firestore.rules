@@ -190,9 +190,11 @@ service cloud.firestore {
     }
 
     function isJoiningChessGame() {
-      return incoming().status == 'waiting' &&
+      return existing().status == 'waiting' &&
+             incoming().status == 'playing' &&
              request.auth.uid in incoming().playerIds &&
-             !(request.auth.uid in existing().playerIds);
+             !(request.auth.uid in existing().playerIds) &&
+             incoming().playerIds.size() == 2;
     }
 
     function isValidChessGame(data) {
@@ -202,11 +204,13 @@ service cloud.firestore {
              data.playerIds is list &&
              data.playerIds.size() <= 2 &&
              data.playerNames is map &&
-             data.fen is string &&
+             data.fen is string && data.fen.size() <= 140 &&
              data.turn in ['w', 'b'] &&
              (data.get('winnerId', null) == null || data.winnerId is string) &&
              (data.get('draw', null) == null || data.draw is bool) &&
              (data.get('botLevel', null) == null || data.botLevel is number) &&
+             (data.get('lastMoveFrom', null) == null || (data.lastMoveFrom is string && data.lastMoveFrom.size() <= 4)) &&
+             (data.get('lastMoveTo', null) == null || (data.lastMoveTo is string && data.lastMoveTo.size() <= 4)) &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp;
     }
@@ -887,6 +891,114 @@ service cloud.firestore {
                         incoming().diff(existing()).affectedKeys().hasOnly([
                           'status', 'currentHole', 'turnIndex', 'balls', 'lastShot',
                           'scorecard', 'holeSummary', 'winnerIds', 'updatedAt'
+                        ])
+                      )
+                    );
+    }
+
+    // ===================================
+    // SNAKES & LADDERS ONLINE GAME
+    // ===================================
+
+    function isPlayerInSnakesLadders() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isValidSnakesLaddersGame(data) {
+      return data.keys().hasAll([
+               'status', 'hostId', 'playerIds', 'playerNames', 'botIds', 'botNames',
+               'turnOrder', 'playerColors', 'positions', 'currentTurnIndex', 'lastDice',
+               'consecutiveSixes', 'lastMove', 'lastEvent', 'winnerId', 'matchNumber',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'status', 'hostId', 'playerIds', 'playerNames', 'botIds', 'botNames',
+               'turnOrder', 'playerColors', 'positions', 'currentTurnIndex', 'lastDice',
+               'consecutiveSixes', 'lastMove', 'lastEvent', 'winnerId', 'matchNumber',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.hostId is string && data.hostId.size() <= 128 &&
+             data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 4 &&
+             data.playerIds[0] is string &&
+             data.playerNames is map &&
+             data.botIds is list && data.botIds.size() <= 3 &&
+             (data.playerIds.size() + data.botIds.size()) <= 4 &&
+             data.botNames is map &&
+             data.turnOrder is list && data.turnOrder.size() <= 4 &&
+             data.playerColors is map &&
+             data.positions is map &&
+             data.currentTurnIndex is number && data.currentTurnIndex >= 0 && data.currentTurnIndex <= 3 &&
+             data.lastDice is number && data.lastDice >= 0 && data.lastDice <= 6 &&
+             data.consecutiveSixes is number && data.consecutiveSixes >= 0 && data.consecutiveSixes <= 3 &&
+             (
+               data.lastMove == null ||
+               (
+                 data.lastMove is map &&
+                 data.lastMove.keys().hasAll(['playerId', 'dice', 'from', 'landed', 'to', 'kind', 'seq']) &&
+                 data.lastMove.keys().hasOnly(['playerId', 'dice', 'from', 'landed', 'to', 'kind', 'seq']) &&
+                 data.lastMove.playerId is string && data.lastMove.playerId.size() <= 128 &&
+                 data.lastMove.dice is number && data.lastMove.dice >= 1 && data.lastMove.dice <= 6 &&
+                 data.lastMove.from is number && data.lastMove.from >= 0 && data.lastMove.from <= 100 &&
+                 data.lastMove.landed is number && data.lastMove.landed >= 0 && data.lastMove.landed <= 100 &&
+                 data.lastMove.to is number && data.lastMove.to >= 0 && data.lastMove.to <= 100 &&
+                 data.lastMove.kind in ['normal', 'ladder', 'snake', 'overshoot', 'three_sixes', 'win'] &&
+                 data.lastMove.seq is number && data.lastMove.seq >= 1 && data.lastMove.seq <= 10000
+               )
+             ) &&
+             data.lastEvent is string && data.lastEvent.size() <= 180 &&
+             (data.winnerId == null || (data.winnerId is string && data.winnerId.size() <= 128)) &&
+             data.matchNumber is number && data.matchNumber >= 1 && data.matchNumber <= 1000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    match /snakes_ladders_games/{gameId} {
+      allow get: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInSnakesLadders());
+      allow list: if isAuthenticated() && (existing().status == 'waiting' || request.auth.uid in existing().playerIds);
+
+      allow create: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidSnakesLaddersGame(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().status == 'waiting' &&
+                    incoming().playerIds.size() == 1 &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidSnakesLaddersGame(incoming()) &&
+                    incoming().hostId == existing().hostId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time &&
+                    (
+                      // Action 1: Player joins waiting lobby
+                      (
+                        existing().status == 'waiting' &&
+                        incoming().status == 'waiting' &&
+                        !(request.auth.uid in existing().playerIds) &&
+                        (request.auth.uid in incoming().playerIds) &&
+                        incoming().playerIds.size() == existing().playerIds.size() + 1 &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'playerNames', 'playerColors', 'positions', 'updatedAt'])
+                      ) ||
+                      // Action 2: Host configures bots, starts match, executes bot rolls, or starts rematch
+                      (
+                        existing().hostId == request.auth.uid &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'status', 'botIds', 'botNames', 'turnOrder', 'playerColors',
+                          'positions', 'currentTurnIndex', 'lastDice', 'consecutiveSixes',
+                          'lastMove', 'lastEvent', 'winnerId', 'matchNumber', 'updatedAt'
+                        ])
+                      ) ||
+                      // Action 3: Active human player commits their dice roll move
+                      (
+                        isPlayerInSnakesLadders() &&
+                        existing().status == 'playing' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'status', 'positions', 'currentTurnIndex', 'lastDice',
+                          'consecutiveSixes', 'lastMove', 'lastEvent', 'winnerId', 'updatedAt'
                         ])
                       )
                     );

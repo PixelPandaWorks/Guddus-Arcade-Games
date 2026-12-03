@@ -11,7 +11,9 @@ export type HowToPlayGameId =
   | 'mrwhite'
   | 'battleship'
   | 'connect4'
-  | 'minigolf';
+  | 'minigolf'
+  | 'wordladder'
+  | 'snakesladders';
 
 export interface HowToPlayStep {
   label: string;
@@ -340,5 +342,53 @@ export const HOW_TO_PLAY_GUIDES: Record<HowToPlayGameId, HowToPlayGuide> = {
       },
     ],
     tip: 'Fast putts can lip out of the cup—ease up on short putts so your ball drops cleanly into the hole.',
+  },
+
+  wordladder: {
+    id: 'wordladder',
+    title: 'Word Ladder',
+    tagline: 'Transform the start word into the target word one letter at a time.',
+    theme: 'dark',
+    accentClass: 'text-amber-400',
+    buttonClass: 'bg-amber-500 text-slate-950 hover:bg-amber-400',
+    steps: [
+      {
+        label: 'One Letter at a Time',
+        text: 'Each rung must be a valid English word that changes exactly 1 letter from the previous word (e.g., CAT → COT → DOT → DOG).',
+      },
+      {
+        label: 'Quick Input',
+        text: 'Tap any letter slot in the active row to replace just that single letter, or type a full word with your keyboard and press Enter.',
+      },
+      {
+        label: '3, 4 & 5 Letters + Hints',
+        text: 'Switch between 3L, 4L, and 5L puzzles anytime. Tap Hint once to highlight which letter to swap, and tap again to reveal the next optimal word.',
+      },
+    ],
+    tip: 'Green tiles match the target word in the right spot—try locking in matching letters early to hit optimal par.',
+  },
+
+  snakesladders: {
+    id: 'snakesladders',
+    title: 'Snakes & Ladders',
+    tagline: 'Race to square 100 while climbing ladders and dodging snakes.',
+    theme: 'dark',
+    accentClass: 'text-emerald-400',
+    buttonClass: 'bg-emerald-500 text-slate-950 hover:bg-emerald-400',
+    steps: [
+      {
+        label: 'Roll & Advance',
+        text: 'Take turns rolling the die to move your token across the 10×10 serpentine board from 1 to 100.',
+      },
+      {
+        label: 'Ladders & Snakes',
+        text: 'Land on the base of an amber ladder to climb ahead instantly; land on a snake head and you slide down to its tail.',
+      },
+      {
+        label: 'Bonus 6 & Exact 100',
+        text: 'Rolling a 6 earns a bonus roll (but three 6s in a row forfeit the turn). You must land on 100 with an exact roll to win.',
+      },
+    ],
+    tip: 'Play with 2–4 players in Offline Pass & Play, mix in CPU bots, or host a 6-digit Online room with an invite link.',
   },
 };

@@ -187,7 +187,7 @@ export const DaylightOnlinePanel: React.FC<DaylightOnlinePanelProps> = ({
 
 interface RoomCodeBarProps {
   roomId: string;
-  gameKey: 'battleship' | 'connect4' | 'xo' | 'minigolf';
+  gameKey: 'battleship' | 'connect4' | 'xo' | 'minigolf' | 'snakesladders' | 'chess';
 }
 
 export const RoomCodeBar: React.FC<RoomCodeBarProps> = ({ roomId, gameKey }) => {

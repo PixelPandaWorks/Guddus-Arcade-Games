@@ -22,9 +22,11 @@ import BattleshipGame from './components/BattleshipGame';
 import Connect4Game from './components/Connect4Game';
 import XOGame from './components/XOGame';
 import MiniGolfGame from './components/MiniGolfGame';
+import WordLadderGame from './components/WordLadderGame';
+import SnakesLaddersGame from './components/SnakesLaddersGame';
 import { HowToPlayModal, HowToPlayTrigger } from './components/HowToPlayModal';
 import { HOW_TO_PLAY_GUIDES, HowToPlayGameId } from './data/howToPlayData';
-import { Target, Crown, Ghost, Anchor, CircleDot, Hash, Flag } from 'lucide-react'; // For Ludo/Chess/Mr. White/Tabletop icons
+import { Target, Crown, Ghost, Anchor, CircleDot, Hash, Flag, ArrowUpDown, TrendingUp } from 'lucide-react'; // For Ludo/Chess/Mr. White/Tabletop icons
 
 type ActiveGameId =
   | 'menu'
@@ -44,7 +46,9 @@ type ActiveGameId =
   | 'battleship'
   | 'connect4'
   | 'xo'
-  | 'minigolf';
+  | 'minigolf'
+  | 'wordladder'
+  | 'snakesladders';
 
 function isHowToPlayGame(game: ActiveGameId): game is HowToPlayGameId {
   return game in HOW_TO_PLAY_GUIDES;
@@ -54,7 +58,7 @@ export default function App() {
   const [activeGame, setActiveGame] = useState<ActiveGameId>(() => {
     const params = new URLSearchParams(window.location.search);
     const gameParam = params.get('game');
-    const validGames = ['sonar', 'symbiosis', 'paradox', 'umbra', 'cipher', 'yahtzee', 'sudoku', 'eclipse', 'enigma', 'override', 'ludo', 'chess', 'mrwhite', 'battleship', 'connect4', 'xo', 'minigolf'];
+    const validGames = ['sonar', 'symbiosis', 'paradox', 'umbra', 'cipher', 'yahtzee', 'sudoku', 'eclipse', 'enigma', 'override', 'ludo', 'chess', 'mrwhite', 'battleship', 'connect4', 'xo', 'minigolf', 'wordladder', 'snakesladders'];
     if (gameParam && validGames.includes(gameParam)) {
       return gameParam as ActiveGameId;
     }
@@ -154,6 +158,8 @@ export default function App() {
   if (activeGame === 'connect4') return renderGameShell('connect4', 'bg-[#0a0a0c]', 'tabletop', <Connect4Game initialJoinId={joinId} />);
   if (activeGame === 'xo') return renderGameShell('xo', 'bg-[#0a0a0c]', 'tabletop', <XOGame initialJoinId={joinId} />);
   if (activeGame === 'minigolf') return renderGameShell('minigolf', 'bg-[#0a0a0c]', 'tabletop', <MiniGolfGame initialJoinId={joinId} />);
+  if (activeGame === 'wordladder') return renderGameShell('wordladder', 'bg-[#0a0a0c]', 'tabletop', <WordLadderGame />);
+  if (activeGame === 'snakesladders') return renderGameShell('snakesladders', 'bg-[#0a0a0c]', 'tabletop', <SnakesLaddersGame initialJoinId={joinId} />);
 
   return (
     <div className="w-full h-screen bg-black font-sans text-white select-none overflow-x-hidden overflow-y-auto">
@@ -332,6 +338,26 @@ export default function App() {
           <div className="flex items-center gap-3">
             <Flag size={18} className="opacity-60 group-hover:opacity-100" />
             <span>MINI GOLF</span>
+          </div>
+          <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+        </button>
+        <button
+          onClick={() => setActiveGame('wordladder')}
+          className="px-6 py-4 border border-amber-400/60 text-amber-300 text-xs tracking-[0.3em] rounded-xl hover:bg-amber-500 hover:text-black transition-all duration-300 flex justify-between items-center group cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <ArrowUpDown size={18} className="opacity-60 group-hover:opacity-100" />
+            <span>WORD LADDER</span>
+          </div>
+          <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+        </button>
+        <button
+          onClick={() => setActiveGame('snakesladders')}
+          className="px-6 py-4 border border-lime-400/60 text-lime-300 text-xs tracking-[0.3em] rounded-xl hover:bg-lime-500 hover:text-black transition-all duration-300 flex justify-between items-center group cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <TrendingUp size={18} className="opacity-60 group-hover:opacity-100" />
+            <span>SNAKES &amp; LADDERS</span>
           </div>
           <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
         </button>
