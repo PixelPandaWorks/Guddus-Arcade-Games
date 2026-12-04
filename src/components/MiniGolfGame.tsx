@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
+  ClipboardList,
   Cpu,
   Flag,
   LogOut,
@@ -21,7 +20,6 @@ import {
   BALL_RADIUS,
   COURSE_HEIGHT,
   COURSE_WIDTH,
-  CUP_RADIUS,
   MAX_STROKES_PER_HOLE,
   MINI_GOLF_HOLES,
   MiniGolfHole,
@@ -32,10 +30,14 @@ import {
   BallPhysicsState,
   computeCpuPuttVector,
   formatParDelta,
-  getMovingGateRect,
   MAX_PUTT_SPEED,
   stepBallPhysics,
+  STOP_SPEED,
 } from '../utils/miniGolfPhysics';
+import {
+  MAX_DRAG_PULL_LOGICAL,
+  renderMiniGolfCanvas,
+} from '../utils/miniGolfRenderer';
 import { useTabletopAudio } from '../utils/tabletopAudio';
 import {
   DaylightOnlinePanel,
@@ -95,6 +97,8 @@ interface MiniGolfGameProps {
   initialJoinId?: string | null;
 }
 
+const MAX_SHOT_DURATION_SEC = 9.5;
+
 function createInitialBalls(ids: string[], hole: MiniGolfHole): Record<string, StoredBall> {
   const map: Record<string, StoredBall> = {};
   ids.forEach((id) => {
@@ -117,6 +121,7 @@ function findNextUnsunkIndex(
   currentIdx: number
 ): number {
   const count = turnOrder.length;
+  if (count === 0) return -1;
   for (let offset = 1; offset <= count; offset++) {
     const idx = (currentIdx + offset) % count;
     const b = balls[turnOrder[idx]];
@@ -146,7 +151,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
   // Offline setup state (2 to 4 players)
   const [offlineStarted, setOfflineStarted] = useState(false);
   const [offlinePlayers, setOfflinePlayers] = useState<GolfPlayerConfig[]>([
-    { id: 'p1', name: 'Player 1', isBot: false, colorIndex: 0 },
+    { id: 'p1', name: 'You', isBot: false, colorIndex: 0 },
     { id: 'cpu1', name: 'CPU Rory', isBot: true, colorIndex: 1 },
   ]);
 
@@ -161,7 +166,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
   );
   const [offlineHoleSummary, setOfflineHoleSummary] = useState(false);
   const [offlineFinished, setOfflineFinished] = useState(false);
-  const [statusBanner, setStatusBanner] = useState<string>('Drag back from your ball to aim and putt.');
+  const [statusBanner, setStatusBanner] = useState<string>('Drag backward anywhere to aim and putt.');
 
   // Online state
   const [roomId, setRoomId] = useState<string | null>(null);
@@ -170,12 +175,36 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
   const [onlineError, setOnlineError] = useState<string | null>(null);
   const lastAnimatedSeqRef = useRef<number>(0);
 
-  // Canvas + interactive physics refs
+  // Real React state mirrored to refs so turn transitions ALWAYS re-render and unlock controls
+  const [isAnimatingShot, setIsAnimatingShotState] = useState(false);
+  const [isSubmittingShot, setIsSubmittingShotState] = useState(false);
+  const isAnimatingShotRef = useRef(false);
+  const isSubmittingShotRef = useRef(false);
+
+  const setAnimating = useCallback((val: boolean) => {
+    isAnimatingShotRef.current = val;
+    setIsAnimatingShotState(val);
+  }, []);
+
+  const setSubmitting = useCallback((val: boolean) => {
+    isSubmittingShotRef.current = val;
+    setIsSubmittingShotState(val);
+  }, []);
+
+  // Full-screen responsive canvas container measurements
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 800, h: 480 });
+  const isPortrait = stageSize.h > stageSize.w * 1.05;
+  const isPortraitRef = useRef(isPortrait);
+  isPortraitRef.current = isPortrait;
+
+  // Physics & animation refs
   const activeBallPhysRef = useRef<BallPhysicsState | null>(null);
   const activeShotPlayerRef = useRef<string | null>(null);
-  const isAnimatingShotRef = useRef<boolean>(false);
   const shotObserverModeRef = useRef<boolean>(false);
+  const shotLaunchMetaRef = useRef<{ startX: number; startY: number; vx: number; vy: number } | null>(null);
+  const shotElapsedRef = useRef<number>(0);
   const courseTimeRef = useRef<number>(0);
 
   // Pull-back drag aiming state
@@ -189,13 +218,25 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
   }>({ active: false, pointerId: -1, anchorX: 0, anchorY: 0, currX: 0, currY: 0 });
   const [powerPct, setPowerPct] = useState<number>(0);
 
+  const resetActiveAnimation = useCallback(() => {
+    setAnimating(false);
+    setSubmitting(false);
+    activeBallPhysRef.current = null;
+    activeShotPlayerRef.current = null;
+    shotObserverModeRef.current = false;
+    shotLaunchMetaRef.current = null;
+    shotElapsedRef.current = 0;
+    dragRef.current.active = false;
+    dragRef.current.pointerId = -1;
+    setPowerPct(0);
+  }, [setAnimating, setSubmitting]);
+
   // Mode switching presets
   const handleModeChange = (nextMode: PlayMode) => {
     audio.playClick();
     setMode(nextMode);
     setShowScorecard(false);
-    isAnimatingShotRef.current = false;
-    activeBallPhysRef.current = null;
+    resetActiveAnimation();
     if (nextMode === 'pass') {
       setRoomId(null);
       setOnlineDoc(null);
@@ -243,6 +284,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
 
   const startOfflineCourse = () => {
     audio.playClick();
+    resetActiveAnimation();
     const ids = offlinePlayers.map((p) => p.id);
     setOfflineHole(0);
     setOfflineTurnIdx(0);
@@ -251,7 +293,8 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     setOfflineHoleSummary(false);
     setOfflineFinished(false);
     setOfflineStarted(true);
-    setStatusBanner('Hole 1 · Drag backward from your ball to aim and release to putt.');
+    setShowScorecard(false);
+    setStatusBanner(`${offlinePlayers[0]?.name || 'Player 1'}'s turn — drag back anywhere to putt.`);
   };
 
   // Online Firestore listener
@@ -265,23 +308,35 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
           setOnlineError('Room not found or closed.');
           setRoomId(null);
           setOnlineDoc(null);
+          resetActiveAnimation();
           return;
         }
         const data = snap.data() as OnlineMiniGolfDoc;
         setOnlineDoc(data);
 
-        // Trigger smooth local playback when another player commits a shot
+        // If hole or match reset cleared lastShot, reset sequence tracker & any lingering animation
+        if (!data.lastShot) {
+          lastAnimatedSeqRef.current = 0;
+          if (shotObserverModeRef.current) {
+            resetActiveAnimation();
+          }
+          return;
+        }
+
+        // Play smooth local observer animation when another player commits a shot
         if (
           data.status === 'playing' &&
-          data.lastShot &&
           data.lastShot.seq > lastAnimatedSeqRef.current &&
           data.lastShot.hole === data.currentHole
         ) {
           lastAnimatedSeqRef.current = data.lastShot.seq;
-          if (!isAnimatingShotRef.current) {
-            const shot = data.lastShot;
+          const shot = data.lastShot;
+          const speed = Math.hypot(shot.vx, shot.vy);
+
+          if (!isAnimatingShotRef.current && speed > STOP_SPEED) {
             activeShotPlayerRef.current = shot.playerId;
             shotObserverModeRef.current = true;
+            shotElapsedRef.current = 0;
             activeBallPhysRef.current = {
               x: shot.startX,
               y: shot.startY,
@@ -293,9 +348,8 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
               sunk: false,
               waterHazard: false,
             };
-            isAnimatingShotRef.current = true;
-            const speedRatio = Math.hypot(shot.vx, shot.vy) / MAX_PUTT_SPEED;
-            audio.playPutt(speedRatio);
+            setAnimating(true);
+            audio.playPutt(Math.min(1, speed / MAX_PUTT_SPEED));
           }
         }
       },
@@ -304,8 +358,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
       }
     );
     return () => unsub();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomId, user]);
+  }, [audio, resetActiveAnimation, roomId, setAnimating, user]);
 
   const handleCreateOnlineRoom = async (desiredName: string) => {
     setOnlineBusy(true);
@@ -336,6 +389,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
       await setDoc(doc(db, 'minigolf_games', code), payload);
       audio.playClick();
       lastAnimatedSeqRef.current = 0;
+      resetActiveAnimation();
       setRoomId(code);
     } catch (err) {
       setOnlineError('Could not create Mini Golf room.');
@@ -360,6 +414,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
       const existing = snap.data() as OnlineMiniGolfDoc;
       if (existing.playerIds.includes(uid)) {
         lastAnimatedSeqRef.current = existing.lastShot?.seq || 0;
+        resetActiveAnimation();
         setRoomId(code);
         setOnlineBusy(false);
         return;
@@ -379,6 +434,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
       });
       audio.playClick();
       lastAnimatedSeqRef.current = existing.lastShot?.seq || 0;
+      resetActiveAnimation();
       setRoomId(code);
     } catch (err) {
       setOnlineError('Unable to join room.');
@@ -436,6 +492,8 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     try {
       audio.playClick();
       lastAnimatedSeqRef.current = 0;
+      resetActiveAnimation();
+      setShowScorecard(false);
       await updateDoc(doc(db, 'minigolf_games', roomId), {
         status: 'playing',
         turnOrder: allIds,
@@ -506,17 +564,61 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
 
   const currentHoleObj = MINI_GOLF_HOLES[activeGame.holeIndex] || MINI_GOLF_HOLES[0];
   const activeTurnPlayer = activeGame.players[activeGame.turnIndex] || activeGame.players[0];
+  const activeTurnBall = activeTurnPlayer ? activeGame.balls[activeTurnPlayer.id] : undefined;
+  const activeTurnBallStrokes = activeTurnBall?.strokes ?? 0;
 
-  const canHumanAimNow = (() => {
+  // Derived cleanly from real React state so turn handoff NEVER freezes
+  const canHumanAimNow = useMemo(() => {
     if (!activeGame.isPlaying || activeGame.holeSummary) return false;
-    if (isAnimatingShotRef.current) return false;
-    if (!activeTurnPlayer) return false;
-    if (activeTurnPlayer.isBot) return false;
+    if (isAnimatingShot || isSubmittingShot) return false;
+    if (!activeTurnPlayer || activeTurnPlayer.isBot) return false;
+    if (!activeTurnBall || activeTurnBall.sunk) return false;
     if (isOnlineActive) {
       return Boolean(user && activeTurnPlayer.id === user.uid);
     }
     return true;
-  })();
+  }, [
+    activeGame.isPlaying,
+    activeGame.holeSummary,
+    isAnimatingShot,
+    isSubmittingShot,
+    activeTurnPlayer,
+    activeTurnBall,
+    isOnlineActive,
+    user,
+  ]);
+
+  // Keep status banner informative during online turns as well
+  useEffect(() => {
+    if (!activeGame.isPlaying || !activeTurnPlayer) return;
+    if (isAnimatingShot) return;
+    if (canHumanAimNow) {
+      setStatusBanner(`${activeTurnPlayer.name}'s turn — drag back anywhere to putt.`);
+    } else if (activeTurnPlayer.isBot) {
+      setStatusBanner(`${activeTurnPlayer.name} is lining up a putt...`);
+    } else if (isOnlineActive) {
+      setStatusBanner(`Waiting for ${activeTurnPlayer.name} to putt...`);
+    }
+  }, [activeGame.isPlaying, activeGame.holeIndex, activeTurnPlayer?.id, activeTurnBallStrokes, canHumanAimNow, isAnimatingShot, isOnlineActive, activeTurnPlayer]);
+
+  // Observe full-screen playfield size for crisp responsive desktop & mobile portrait layout
+  useEffect(() => {
+    if (!activeGame.isPlaying) return;
+    const el = stageRef.current;
+    if (!el) return;
+
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setStageSize({ w: Math.round(rect.width), h: Math.round(rect.height) });
+      }
+    };
+    updateSize();
+
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [activeGame.isPlaying]);
 
   // Commit finished shot (for local human, local bot, online human, or host-run online bot)
   const commitShotResult = async (
@@ -525,19 +627,30 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     shotMeta: { startX: number; startY: number; vx: number; vy: number }
   ) => {
     const holeIdx = activeGame.holeIndex;
+    const holeObj = MINI_GOLF_HOLES[holeIdx] || MINI_GOLF_HOLES[0];
     const prevBall = activeGame.balls[shooterId];
     if (!prevBall) return;
 
+    const shooterPlayer = activeGame.players.find((p) => p.id === shooterId);
+    const shooterName = shooterPlayer?.name || 'Player';
     const penalty = settledBall.waterHazard ? 1 : 0;
     const nextStrokes = Math.min(MAX_STROKES_PER_HOLE, prevBall.strokes + 1 + penalty);
     const reachedMax = !settledBall.sunk && nextStrokes >= MAX_STROKES_PER_HOLE;
     const isBallDone = settledBall.sunk || reachedMax;
 
+    // Clamp settled ball safely inside fairway bounds
+    const clampedX = settledBall.sunk
+      ? holeObj.cup.x
+      : Math.max(holeObj.bounds.x + BALL_RADIUS, Math.min(holeObj.bounds.x + holeObj.bounds.w - BALL_RADIUS, settledBall.x));
+    const clampedY = settledBall.sunk
+      ? holeObj.cup.y
+      : Math.max(holeObj.bounds.y + BALL_RADIUS, Math.min(holeObj.bounds.y + holeObj.bounds.h - BALL_RADIUS, settledBall.y));
+
     const nextBalls: Record<string, StoredBall> = {
       ...activeGame.balls,
       [shooterId]: {
-        x: Math.round(settledBall.x * 10) / 10,
-        y: Math.round(settledBall.y * 10) / 10,
+        x: Math.round(clampedX * 10) / 10,
+        y: Math.round(clampedY * 10) / 10,
         sunk: isBallDone,
         strokes: nextStrokes,
       },
@@ -552,11 +665,13 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     }
 
     const turnOrder = activeGame.players.map((p) => p.id);
-    const nextTurnIdx = findNextUnsunkIndex(turnOrder, nextBalls, activeGame.turnIndex);
+    const shooterTurnIndex = turnOrder.indexOf(shooterId);
+    const baseTurnIndex = shooterTurnIndex >= 0 ? shooterTurnIndex : activeGame.turnIndex;
+    const nextTurnIdx = findNextUnsunkIndex(turnOrder, nextBalls, baseTurnIndex);
     const allDoneOnHole = nextTurnIdx === -1;
 
     if (settledBall.sunk) {
-      const par = MINI_GOLF_HOLES[holeIdx].par;
+      const par = holeObj.par;
       const diff = nextStrokes - par;
       const callout =
         nextStrokes === 1
@@ -570,11 +685,11 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                 : diff === 1
                   ? 'Bogey'
                   : `+${diff}`;
-      setStatusBanner(`${activeTurnPlayer?.name || 'Player'} sunk it in ${nextStrokes} (${callout})`);
+      setStatusBanner(`${shooterName} sunk it in ${nextStrokes} (${callout})`);
     } else if (settledBall.waterHazard) {
-      setStatusBanner(`Water hazard! +1 penalty stroke for ${activeTurnPlayer?.name || 'Player'}.`);
+      setStatusBanner(`Water hazard! +1 penalty stroke for ${shooterName}.`);
     } else if (reachedMax) {
-      setStatusBanner(`${activeTurnPlayer?.name || 'Player'} reached max ${MAX_STROKES_PER_HOLE} strokes.`);
+      setStatusBanner(`${shooterName} reached max ${MAX_STROKES_PER_HOLE} strokes.`);
     } else {
       const nextPlayerName = activeGame.players[nextTurnIdx]?.name || 'Next player';
       setStatusBanner(`${nextPlayerName}'s turn to putt.`);
@@ -585,6 +700,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
       lastAnimatedSeqRef.current = nextSeq;
       const isFinalHole = holeIdx === MINI_GOLF_HOLES.length - 1;
       const finishNow = allDoneOnHole && isFinalHole;
+      setSubmitting(true);
       try {
         await updateDoc(doc(db, 'minigolf_games', roomId), {
           status: finishNow ? 'finished' : 'playing',
@@ -604,10 +720,13 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
           winnerIds: finishNow ? computeWinners(turnOrder, nextScorecard) : [],
           updatedAt: serverTimestamp(),
         });
+        if (finishNow) audio.playWin();
       } catch (err) {
+        setOnlineError('Shot sync failed — please try putting again.');
         handleFirestoreError(err, OperationType.UPDATE, `minigolf_games/${roomId}`);
+      } finally {
+        setSubmitting(false);
       }
-      if (finishNow) audio.playWin();
     } else {
       setOfflineBalls(nextBalls);
       setOfflineScorecard(nextScorecard);
@@ -624,40 +743,57 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     }
   };
 
-  // Store latest commitShotResult in ref so animation loop always uses fresh state
+  // Store latest commitShotResult in ref so rAF loop always invokes fresh state
   const commitShotRef = useRef(commitShotResult);
   commitShotRef.current = commitShotResult;
 
-  const launchShot = (shooterId: string, vx: number, vy: number) => {
-    const stored = activeGame.balls[shooterId];
-    if (!stored || stored.sunk) return;
-    activeShotPlayerRef.current = shooterId;
-    shotObserverModeRef.current = false;
-    activeBallPhysRef.current = {
-      x: stored.x,
-      y: stored.y,
-      vx,
-      vy,
-      startX: stored.x,
-      startY: stored.y,
-      moving: true,
-      sunk: false,
-      waterHazard: false,
-    };
-    isAnimatingShotRef.current = true;
-    const ratio = Math.min(1, Math.hypot(vx, vy) / MAX_PUTT_SPEED);
-    audio.playPutt(ratio);
-  };
+  const launchShot = useCallback(
+    (shooterId: string, vx: number, vy: number) => {
+      if (isAnimatingShotRef.current || isSubmittingShotRef.current) return;
+      const stored = activeGame.balls[shooterId];
+      if (!stored || stored.sunk) return;
+
+      activeShotPlayerRef.current = shooterId;
+      shotObserverModeRef.current = false;
+      shotElapsedRef.current = 0;
+      // Preserve TRUE launch velocity for Firestore observer replay
+      shotLaunchMetaRef.current = {
+        startX: stored.x,
+        startY: stored.y,
+        vx,
+        vy,
+      };
+      activeBallPhysRef.current = {
+        x: stored.x,
+        y: stored.y,
+        vx,
+        vy,
+        startX: stored.x,
+        startY: stored.y,
+        moving: true,
+        sunk: false,
+        waterHazard: false,
+      };
+      setAnimating(true);
+      const ratio = Math.min(1, Math.hypot(vx, vy) / MAX_PUTT_SPEED);
+      audio.playPutt(ratio);
+    },
+    [activeGame.balls, audio, setAnimating]
+  );
 
   // Advance to next hole
   const handleAdvanceHole = async () => {
     const nextHole = activeGame.holeIndex + 1;
     if (nextHole >= MINI_GOLF_HOLES.length) return;
     audio.playClick();
+    resetActiveAnimation();
+    lastAnimatedSeqRef.current = 0;
+
     const ids = activeGame.players.map((p) => p.id);
     const freshBalls = createInitialBalls(ids, MINI_GOLF_HOLES[nextHole]);
 
     if (isOnlineActive && roomId) {
+      setSubmitting(true);
       try {
         await updateDoc(doc(db, 'minigolf_games', roomId), {
           currentHole: nextHole,
@@ -669,6 +805,8 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
         });
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, `minigolf_games/${roomId}`);
+      } finally {
+        setSubmitting(false);
       }
     } else {
       setOfflineHole(nextHole);
@@ -679,30 +817,38 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     }
   };
 
-  // CPU Golfer auto-putt (offline OR online hosted by room creator)
+  // CPU Golfer auto-putt (waits for any animation/submission to finish; handles consecutive CPU turns!)
   useEffect(() => {
     if (!activeGame.isPlaying || activeGame.holeSummary) return;
+    if (isAnimatingShot || isSubmittingShot) return;
     if (!activeTurnPlayer || !activeTurnPlayer.isBot) return;
     if (isOnlineActive && (!user || !onlineDoc || onlineDoc.hostId !== user.uid)) return;
 
+    const currentBall = activeGame.balls[activeTurnPlayer.id];
+    if (!currentBall || currentBall.sunk) return;
+
     const timer = window.setTimeout(() => {
-      if (isAnimatingShotRef.current) return;
-      const b = activeGame.balls[activeTurnPlayer.id];
-      if (!b || b.sunk) return;
-      const { vx, vy } = computeCpuPuttVector({ x: b.x, y: b.y }, currentHoleObj);
+      if (isAnimatingShotRef.current || isSubmittingShotRef.current) return;
+      const { vx, vy } = computeCpuPuttVector({ x: currentBall.x, y: currentBall.y }, currentHoleObj);
       launchShot(activeTurnPlayer.id, vx, vy);
-    }, 850);
+    }, 680);
 
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     activeGame.isPlaying,
     activeGame.holeSummary,
     activeGame.holeIndex,
     activeGame.turnIndex,
-    activeTurnPlayer?.id,
+    activeGame.balls,
+    activeTurnPlayer,
+    activeTurnBallStrokes,
+    currentHoleObj,
+    isAnimatingShot,
+    isSubmittingShot,
     isOnlineActive,
-    onlineDoc?.lastShot?.seq,
+    onlineDoc,
+    user,
+    launchShot,
   ]);
 
   // Ref snapshot for Canvas render loop so rAF runs continuously at 60fps without teardown
@@ -721,7 +867,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     canAim: canHumanAimNow,
   };
 
-  // Main Canvas Physics + Daylight Render Loop
+  // Main Canvas Physics + Responsive Render Loop
   useEffect(() => {
     if (!activeGame.isPlaying) return;
     let rafId = 0;
@@ -732,313 +878,82 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
       lastTs = now;
       courseTimeRef.current += dt;
 
-      const { hole, players, balls, activeTurnId } = renderStateRef.current;
+      const { hole, players, balls, activeTurnId, canAim } = renderStateRef.current;
 
       // Step physics if a shot is in motion
       if (isAnimatingShotRef.current && activeBallPhysRef.current) {
         const phys = activeBallPhysRef.current;
-        const shotStart = {
-          startX: phys.startX,
-          startY: phys.startY,
-          vx: phys.vx,
-          vy: phys.vy,
-        };
+        shotElapsedRef.current += dt;
         const ev = stepBallPhysics(phys, hole, dt, courseTimeRef.current);
+
+        // Safety stop so a ball can never oscillate indefinitely
+        if (!ev.settled && shotElapsedRef.current >= MAX_SHOT_DURATION_SEC) {
+          phys.vx = 0;
+          phys.vy = 0;
+          phys.moving = false;
+          ev.settled = true;
+        }
+
         if (ev.bounced) audio.playBounce(ev.bounceIntensity);
         if (ev.water) audio.playWater();
         if (ev.sunk) audio.playCupSink();
 
         if (ev.settled) {
-          isAnimatingShotRef.current = false;
           const shooterId = activeShotPlayerRef.current;
           const isObserver = shotObserverModeRef.current;
+          const launchMeta = shotLaunchMetaRef.current || {
+            startX: phys.startX,
+            startY: phys.startY,
+            vx: 0,
+            vy: 0,
+          };
+
           activeBallPhysRef.current = null;
           activeShotPlayerRef.current = null;
+          shotObserverModeRef.current = false;
+          shotLaunchMetaRef.current = null;
+          shotElapsedRef.current = 0;
+
+          // CRITICAL: Always update React state so observer clients & next players unlock immediately
+          setAnimating(false);
 
           if (!isObserver && shooterId) {
-            commitShotRef.current(shooterId, phys, shotStart);
+            void commitShotRef.current(shooterId, phys, launchMeta);
           }
         }
       }
 
       const canvas = canvasRef.current;
       if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          const targetW = COURSE_WIDTH * dpr;
-          const targetH = COURSE_HEIGHT * dpr;
+          const targetW = Math.round(rect.width * dpr);
+          const targetH = Math.round(rect.height * dpr);
           if (canvas.width !== targetW || canvas.height !== targetH) {
             canvas.width = targetW;
             canvas.height = targetH;
           }
-          ctx.save();
-          ctx.scale(dpr, dpr);
-
-          // 1. Deep lush rough turf surround
-          ctx.fillStyle = '#0f3a23';
-          ctx.fillRect(0, 0, COURSE_WIDTH, COURSE_HEIGHT);
-
-          // Subtle diagonal mower pattern on surround
-          ctx.fillStyle = 'rgba(255,255,255,0.03)';
-          for (let x = -COURSE_HEIGHT; x < COURSE_WIDTH + COURSE_HEIGHT; x += 48) {
-            ctx.beginPath();
-            ctx.moveTo(x, 0);
-            ctx.lineTo(x + 24, 0);
-            ctx.lineTo(x + 24 + COURSE_HEIGHT, COURSE_HEIGHT);
-            ctx.lineTo(x + COURSE_HEIGHT, COURSE_HEIGHT);
-            ctx.closePath();
-            ctx.fill();
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            renderMiniGolfCanvas({
+              ctx,
+              canvasWidth: canvas.width,
+              canvasHeight: canvas.height,
+              dpr,
+              isPortrait: isPortraitRef.current,
+              courseTimeSec: courseTimeRef.current,
+              hole,
+              players,
+              balls,
+              activeTurnId,
+              isAnimatingShot: isAnimatingShotRef.current,
+              activeShotPlayerId: activeShotPlayerRef.current,
+              activeBallPhys: activeBallPhysRef.current,
+              drag: dragRef.current,
+              canAim,
+            });
           }
-
-          // 2. Outer cedar wooden border frame
-          const b = hole.bounds;
-          const framePad = 14;
-          ctx.fillStyle = '#5c280b';
-          ctx.beginPath();
-          ctx.roundRect(b.x - framePad, b.y - framePad, b.w + framePad * 2, b.h + framePad * 2, 16);
-          ctx.fill();
-
-          ctx.fillStyle = '#92400E';
-          ctx.beginPath();
-          ctx.roundRect(b.x - 10, b.y - 10, b.w + 20, b.h + 20, 12);
-          ctx.fill();
-
-          // 3. Classic manicured fairway grass with alternating mower stripes
-          ctx.save();
-          ctx.beginPath();
-          ctx.roundRect(b.x, b.y, b.w, b.h, 6);
-          ctx.clip();
-
-          ctx.fillStyle = '#18803d';
-          ctx.fillRect(b.x, b.y, b.w, b.h);
-
-          const stripeW = 36;
-          ctx.fillStyle = '#146b33';
-          for (let sx = b.x; sx < b.x + b.w; sx += stripeW * 2) {
-            ctx.fillRect(sx, b.y, stripeW, b.h);
-          }
-
-          // 4. Warm Sand Bunkers
-          for (const s of hole.sand) {
-            ctx.fillStyle = '#d4a94e';
-            ctx.beginPath();
-            ctx.roundRect(s.x, s.y, s.w, s.h, 14);
-            ctx.fill();
-            ctx.strokeStyle = '#92400e';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-          }
-
-          // 5. Water Hazards
-          for (const w of hole.water) {
-            ctx.fillStyle = '#0284c7';
-            ctx.fillRect(w.x, w.y, w.w, w.h);
-            ctx.strokeStyle = '#0369a1';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(w.x, w.y, w.w, w.h);
-            // Soft water ripple lines
-            ctx.strokeStyle = 'rgba(224,242,254,0.4)';
-            ctx.lineWidth = 1.5;
-            const waveShift = (courseTimeRef.current * 14) % 36;
-            for (let wy = w.y + 18; wy < w.y + w.h - 10; wy += 24) {
-              ctx.beginPath();
-              ctx.moveTo(w.x + 12 + waveShift * 0.4, wy);
-              ctx.lineTo(w.x + Math.min(w.w - 14, 56 + waveShift * 0.4), wy);
-              ctx.stroke();
-            }
-          }
-
-          // 6. Tee Mat
-          ctx.fillStyle = 'rgba(255,255,255,0.22)';
-          ctx.beginPath();
-          ctx.roundRect(hole.tee.x - 18, hole.tee.y - 24, 36, 48, 8);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          // 7. Internal Cedar Walls
-          for (const wall of hole.walls) {
-            ctx.fillStyle = '#78350F';
-            ctx.beginPath();
-            ctx.roundRect(wall.x, wall.y, wall.w, wall.h, 5);
-            ctx.fill();
-            ctx.fillStyle = '#B45309';
-            ctx.beginPath();
-            ctx.roundRect(wall.x + 2, wall.y + 2, wall.w - 4, wall.h - 4, 4);
-            ctx.fill();
-          }
-
-          // 8. Moving Cedar Gates
-          for (const gate of hole.movingGates) {
-            const rect = getMovingGateRect(gate, courseTimeRef.current);
-            // Track groove
-            ctx.strokeStyle = 'rgba(15,23,42,0.25)';
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.moveTo(gate.x + gate.w / 2, gate.minY);
-            ctx.lineTo(gate.x + gate.w / 2, gate.maxY + gate.h);
-            ctx.stroke();
-
-            ctx.fillStyle = '#92400E';
-            ctx.beginPath();
-            ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 5);
-            ctx.fill();
-            ctx.strokeStyle = '#FEF3C7';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-          }
-
-          // 9. Angled Bank Segments
-          for (const seg of hole.segments) {
-            ctx.strokeStyle = '#78350F';
-            ctx.lineWidth = 12;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(seg.x1, seg.y1);
-            ctx.lineTo(seg.x2, seg.y2);
-            ctx.stroke();
-
-            ctx.strokeStyle = '#D97706';
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.moveTo(seg.x1, seg.y1);
-            ctx.lineTo(seg.x2, seg.y2);
-            ctx.stroke();
-          }
-
-          // 10. Round Cedar Bumpers
-          for (const bmp of hole.bumpers) {
-            ctx.fillStyle = 'rgba(15,23,42,0.2)';
-            ctx.beginPath();
-            ctx.arc(bmp.x + 3, bmp.y + 4, bmp.r, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = '#B45309';
-            ctx.beginPath();
-            ctx.arc(bmp.x, bmp.y, bmp.r, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#78350F';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-
-            ctx.fillStyle = '#F59E0B';
-            ctx.beginPath();
-            ctx.arc(bmp.x - bmp.r * 0.2, bmp.y - bmp.r * 0.2, bmp.r * 0.35, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // 11. Cup & Flagstick
-          ctx.fillStyle = '#0F172A';
-          ctx.beginPath();
-          ctx.arc(hole.cup.x, hole.cup.y, CUP_RADIUS, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#E2E8F0';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-
-          // Flagpole & crimson pennant
-          ctx.strokeStyle = '#F8FAFC';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(hole.cup.x, hole.cup.y);
-          ctx.lineTo(hole.cup.x, hole.cup.y - 38);
-          ctx.stroke();
-
-          ctx.fillStyle = '#DC2626';
-          ctx.beginPath();
-          ctx.moveTo(hole.cup.x, hole.cup.y - 38);
-          ctx.lineTo(hole.cup.x + 22, hole.cup.y - 30);
-          ctx.lineTo(hole.cup.x, hole.cup.y - 22);
-          ctx.closePath();
-          ctx.fill();
-
-          // 12. Aiming Trajectory Line & Pull-back Guide
-          if (dragRef.current.active) {
-            const activeBall = balls[activeTurnId];
-            if (activeBall && !activeBall.sunk) {
-              const pullX = dragRef.current.anchorX - dragRef.current.currX;
-              const pullY = dragRef.current.anchorY - dragRef.current.currY;
-              const pullDist = Math.hypot(pullX, pullY);
-              if (pullDist > 6) {
-                const maxPull = 150;
-                const clampedPull = Math.min(maxPull, pullDist);
-                const power = clampedPull / maxPull;
-                const ux = pullX / pullDist;
-                const uy = pullY / pullDist;
-
-                // Dotted forward aim line
-                const aimLen = 40 + power * 185;
-                ctx.save();
-                ctx.setLineDash([7, 7]);
-                ctx.strokeStyle = power > 0.78 ? '#DC2626' : power > 0.45 ? '#FACC15' : '#FFFFFF';
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.moveTo(activeBall.x, activeBall.y);
-                ctx.lineTo(activeBall.x + ux * aimLen, activeBall.y + uy * aimLen);
-                ctx.stroke();
-                ctx.restore();
-
-                // Pull-back tension line behind ball
-                ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(activeBall.x, activeBall.y);
-                ctx.lineTo(activeBall.x - ux * clampedPull * 0.55, activeBall.y - uy * clampedPull * 0.55);
-                ctx.stroke();
-              }
-            }
-          }
-
-          // 13. Player Balls
-          players.forEach((p) => {
-            const stored = balls[p.id];
-            if (!stored || stored.sunk) return;
-
-            const isMovingThis =
-              isAnimatingShotRef.current &&
-              activeShotPlayerRef.current === p.id &&
-              activeBallPhysRef.current;
-
-            const bx = isMovingThis ? activeBallPhysRef.current!.x : stored.x;
-            const by = isMovingThis ? activeBallPhysRef.current!.y : stored.y;
-            const palette = PLAYER_BALL_PALETTE[p.colorIndex % PLAYER_BALL_PALETTE.length];
-            const isCurrentTurn = p.id === activeTurnId;
-
-            // Active turn crisp highlight ring
-            if (isCurrentTurn && !isAnimatingShotRef.current) {
-              ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-              ctx.lineWidth = 2.5;
-              ctx.beginPath();
-              ctx.arc(bx, by, BALL_RADIUS + 5, 0, Math.PI * 2);
-              ctx.stroke();
-            }
-
-            // Ground shadow
-            ctx.fillStyle = 'rgba(15,23,42,0.28)';
-            ctx.beginPath();
-            ctx.arc(bx + 2, by + 3, BALL_RADIUS, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Golf ball body
-            ctx.fillStyle = palette.fill;
-            ctx.beginPath();
-            ctx.arc(bx, by, BALL_RADIUS, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = palette.stroke;
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            // Specular highlight dot
-            ctx.fillStyle = 'rgba(255,255,255,0.65)';
-            ctx.beginPath();
-            ctx.arc(bx - 3, by - 3, 2.5, 0, Math.PI * 2);
-            ctx.fill();
-          });
-
-          ctx.restore(); // end fairway clip
-          ctx.restore(); // end DPR scale
         }
       }
 
@@ -1047,24 +962,43 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
 
     rafId = requestAnimationFrame(drawFrame);
     return () => cancelAnimationFrame(rafId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeGame.isPlaying]);
+  }, [activeGame.isPlaying, audio, setAnimating]);
 
-  // Pointer helpers mapping client coordinates to logical 800x480 space
+  // Pointer helpers mapping client coordinates cleanly to logical 800x480 space in BOTH landscape & portrait
   const getLogicalCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * COURSE_WIDTH,
-      y: ((e.clientY - rect.top) / rect.height) * COURSE_HEIGHT,
-    };
+    const portrait = isPortraitRef.current;
+    const dispW = portrait ? COURSE_HEIGHT : COURSE_WIDTH;
+    const dispH = portrait ? COURSE_WIDTH : COURSE_HEIGHT;
+
+    const scale = Math.min(rect.width / dispW, rect.height / dispH);
+    const offsetX = (rect.width - dispW * scale) * 0.5;
+    const offsetY = (rect.height - dispH * scale) * 0.5;
+
+    const dx = (e.clientX - rect.left - offsetX) / scale;
+    const dy = (e.clientY - rect.top - offsetY) / scale;
+
+    if (portrait) {
+      return {
+        x: COURSE_WIDTH - dy,
+        y: dx,
+      };
+    }
+    return { x: dx, y: dy };
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!canHumanAimNow || !activeTurnPlayer) return;
+    if (!canHumanAimNow || !activeTurnPlayer || isAnimatingShotRef.current || isSubmittingShotRef.current) {
+      return;
+    }
     const pos = getLogicalCoords(e);
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if pointer capture isn't available
+    }
     dragRef.current = {
       active: true,
       pointerId: e.pointerId,
@@ -1082,7 +1016,14 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     dragRef.current.currX = pos.x;
     dragRef.current.currY = pos.y;
     const dist = Math.hypot(dragRef.current.anchorX - pos.x, dragRef.current.anchorY - pos.y);
-    setPowerPct(Math.min(100, Math.round((dist / 150) * 100)));
+    setPowerPct(Math.min(100, Math.round((dist / MAX_DRAG_PULL_LOGICAL) * 100)));
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!dragRef.current.active || dragRef.current.pointerId !== e.pointerId) return;
+    dragRef.current.active = false;
+    dragRef.current.pointerId = -1;
+    setPowerPct(0);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1096,8 +1037,8 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     dragRef.current.pointerId = -1;
     setPowerPct(0);
 
-    if (dist < 8 || !activeTurnPlayer) return;
-    const power = Math.min(1, dist / 150);
+    if (dist < 10 || !activeTurnPlayer || !canHumanAimNow) return;
+    const power = Math.min(1, dist / MAX_DRAG_PULL_LOGICAL);
     const speed = power * MAX_PUTT_SPEED;
     const vx = (pullX / dist) * speed;
     const vy = (pullY / dist) * speed;
@@ -1114,9 +1055,327 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
     );
 
   const activeBallStrokes = activeTurnPlayer
-    ? (activeGame.balls[activeTurnPlayer.id]?.strokes ?? 0) + 1
+    ? Math.min(MAX_STROKES_PER_HOLE, activeTurnBallStrokes + 1)
     : 1;
 
+  // ================================================================
+  // FULL-SCREEN RESPONSIVE GAMEPLAY VIEW (Desktop + Mobile Portrait)
+  // ================================================================
+  if (activeGame.isPlaying) {
+    return (
+      <div className="w-full h-full bg-[#0a0a0c] text-white font-tabletop flex flex-col overflow-hidden select-none">
+        {/* Ultra-compact Top Gameplay Bar (leaves right clearance for EXIT) */}
+        <header className="shrink-0 bg-[#11151d]/95 border-b border-white/10 px-3 sm:px-4 py-2 pr-20 flex items-center justify-between gap-2 z-20">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 flex items-center justify-center font-mono-tabular font-extrabold text-xs sm:text-sm shrink-0">
+              #{currentHoleObj.number}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-extrabold text-white truncate leading-tight">
+                {currentHoleObj.name}
+              </div>
+              <div className="text-[11px] font-mono-tabular font-semibold text-slate-400 leading-tight">
+                Hole {currentHoleObj.number}/9 · Par {currentHoleObj.par} · Stroke {activeBallStrokes}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {isOnlineActive && roomId && (
+              <span className="hidden md:inline-block text-[11px] font-mono-tabular font-semibold text-slate-400 mr-1">
+                Room {roomId}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                audio.playClick();
+                setShowScorecard((s) => !s);
+              }}
+              aria-label="Toggle scorecard"
+              className="h-9 px-2.5 sm:px-3 rounded-lg bg-white/8 border border-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <ClipboardList size={14} />
+              <span className="hidden sm:inline">Scorecard</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
+              className="h-9 w-9 rounded-lg bg-white/8 border border-white/10 hover:bg-white/15 text-slate-300 flex items-center justify-center cursor-pointer"
+            >
+              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                audio.playClick();
+                resetActiveAnimation();
+                setShowScorecard(false);
+                if (isOnlineActive) {
+                  setRoomId(null);
+                  setOnlineDoc(null);
+                } else {
+                  setOfflineStarted(false);
+                }
+              }}
+              aria-label={isOnlineActive ? 'Leave room' : 'Back to setup'}
+              className="h-9 px-2.5 rounded-lg bg-white/8 border border-white/10 hover:bg-white/15 text-slate-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+            >
+              <LogOut size={14} />
+              <span className="hidden sm:inline">{isOnlineActive ? 'Leave' : 'Setup'}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Full-Screen Golf Course Arena */}
+        <div
+          ref={stageRef}
+          className="flex-1 min-h-0 w-full relative bg-[#0f3a23] overflow-hidden"
+        >
+          <canvas
+            ref={canvasRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
+            style={{ touchAction: 'none' }}
+            className={`w-full h-full block ${canHumanAimNow ? 'cursor-crosshair' : 'cursor-default'}`}
+          />
+
+          {/* Live Power HUD floating neatly at top-center while aiming */}
+          {powerPct > 0 && (
+            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 bg-[#0a0c10]/85 border border-white/15 rounded-xl px-3.5 py-1.5 flex items-center gap-2.5 shadow-xl backdrop-blur-xs">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                Power
+              </span>
+              <div className="w-24 sm:w-32 h-2 rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-75"
+                  style={{
+                    width: `${powerPct}%`,
+                    backgroundColor:
+                      powerPct > 78 ? '#EF4444' : powerPct > 45 ? '#FACC15' : '#22C55E',
+                  }}
+                />
+              </div>
+              <span className="w-8 text-right font-mono-tabular text-xs font-bold text-white">
+                {powerPct}%
+              </span>
+            </div>
+          )}
+
+          {/* Online Error Toast */}
+          {onlineError && (
+            <div className="absolute top-3 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-xs bg-rose-950/95 border border-rose-400/40 text-rose-200 text-xs font-medium px-3.5 py-2 rounded-xl flex items-center justify-between gap-2 shadow-xl">
+              <span>{onlineError}</span>
+              <button
+                type="button"
+                onClick={() => setOnlineError(null)}
+                className="text-rose-300 hover:text-white cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
+          {/* Overlay 9-Hole Scorecard Modal */}
+          {showScorecard && (
+            <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 z-30">
+              <div className="bg-[#13161d] border border-white/15 rounded-2xl p-4 sm:p-5 max-w-2xl w-full shadow-2xl space-y-3 max-h-full overflow-y-auto">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-white">9-Hole Scorecard</h3>
+                    <p className="text-xs text-slate-400 font-mono-tabular">Course Par {TOTAL_COURSE_PAR}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowScorecard(false)}
+                    className="h-9 w-9 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs font-mono-tabular border-collapse">
+                    <thead>
+                      <tr className="border-b border-white/10 text-slate-400">
+                        <th className="text-left py-2 pr-3 font-tabletop font-bold">Hole</th>
+                        {MINI_GOLF_HOLES.map((h) => (
+                          <th
+                            key={h.number}
+                            className={`px-2 py-2 text-center ${
+                              h.number - 1 === activeGame.holeIndex ? 'bg-emerald-500/20 text-emerald-300 rounded-t-md' : ''
+                            }`}
+                          >
+                            {h.number}
+                          </th>
+                        ))}
+                        <th className="pl-3 py-2 text-right font-bold text-white">Tot</th>
+                      </tr>
+                      <tr className="border-b border-white/10 text-slate-500">
+                        <td className="py-1.5 pr-3 font-tabletop font-semibold">Par</td>
+                        {MINI_GOLF_HOLES.map((h) => (
+                          <td key={h.number} className="px-2 py-1.5 text-center">
+                            {h.par}
+                          </td>
+                        ))}
+                        <td className="pl-3 py-1.5 text-right font-semibold">{TOTAL_COURSE_PAR}</td>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activeGame.players.map((p) => {
+                        const scores = activeGame.scorecard[p.id] || [];
+                        const tot = getPlayerTotalStrokes(p.id);
+                        const completedPar = getPlayerCompletedPar(p.id);
+                        const pal = PLAYER_BALL_PALETTE[p.colorIndex % 4];
+                        return (
+                          <tr key={p.id} className="border-b border-white/5 last:border-b-0">
+                            <td className="py-2 pr-3 font-tabletop font-bold text-slate-200 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full border"
+                                  style={{ backgroundColor: pal.fill, borderColor: pal.stroke }}
+                                />
+                                <span>{p.name}</span>
+                              </span>
+                            </td>
+                            {MINI_GOLF_HOLES.map((h, idx) => {
+                              const val = scores[idx];
+                              const isBirdie = val !== null && val < h.par;
+                              const isOver = val !== null && val > h.par;
+                              return (
+                                <td
+                                  key={h.number}
+                                  className={`px-2 py-2 text-center font-semibold ${
+                                    isBirdie
+                                      ? 'text-emerald-400'
+                                      : isOver
+                                        ? 'text-red-400'
+                                        : 'text-slate-200'
+                                  }`}
+                                >
+                                  {val ?? '–'}
+                                </td>
+                              );
+                            })}
+                            <td className="pl-3 py-2 text-right font-extrabold text-white whitespace-nowrap">
+                              {tot}{' '}
+                              {completedPar > 0 && (
+                                <span className="text-[11px] font-semibold text-slate-400">
+                                  ({formatParDelta(tot, completedPar)})
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Hole Summary Overlay */}
+          {activeGame.holeSummary && (
+            <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 z-30">
+              <div className="bg-[#13161d] border border-white/15 rounded-2xl shadow-2xl p-5 sm:p-6 max-w-md w-full space-y-4">
+                <div className="text-center">
+                  <p className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-emerald-400">
+                    Hole {currentHoleObj.number} Complete · Par {currentHoleObj.par}
+                  </p>
+                  <h3 className="text-lg font-extrabold text-white mt-0.5">
+                    {currentHoleObj.name}
+                  </h3>
+                </div>
+
+                <div className="space-y-2">
+                  {activeGame.players.map((p) => {
+                    const holeScore = activeGame.scorecard[p.id]?.[activeGame.holeIndex] ?? 0;
+                    const pal = PLAYER_BALL_PALETTE[p.colorIndex % 4];
+                    return (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#0a0c10] border border-white/10"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border"
+                            style={{ backgroundColor: pal.fill, borderColor: pal.stroke }}
+                          />
+                          <span className="text-sm font-bold text-slate-100">{p.name}</span>
+                        </div>
+                        <div className="font-mono-tabular text-sm font-bold text-white">
+                          {holeScore}{' '}
+                          <span className="text-xs text-slate-400">
+                            ({formatParDelta(holeScore, currentHoleObj.par)})
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isSubmittingShot}
+                  onClick={handleAdvanceHole}
+                  className="w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-sm font-bold transition-colors cursor-pointer"
+                >
+                  Next Hole · #{currentHoleObj.number + 1} {MINI_GOLF_HOLES[currentHoleObj.number]?.name}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Slim Bottom Turn & Player Score Bar (keeps right clearance for How-to-Play trigger) */}
+        <footer className="shrink-0 bg-[#11151d]/95 border-t border-white/10 px-3 sm:px-4 py-2 pr-36 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 z-20">
+          <div className="flex items-center gap-2 min-w-0">
+            {activeTurnPlayer && (
+              <span
+                className="w-3 h-3 rounded-full border shrink-0"
+                style={{
+                  backgroundColor: PLAYER_BALL_PALETTE[activeTurnPlayer.colorIndex % 4].fill,
+                  borderColor: PLAYER_BALL_PALETTE[activeTurnPlayer.colorIndex % 4].stroke,
+                }}
+              />
+            )}
+            <p className="text-xs font-semibold text-slate-200 truncate">{statusBanner}</p>
+          </div>
+
+          <div className="flex items-center gap-3 text-[11px] sm:text-xs font-mono-tabular overflow-x-auto">
+            {activeGame.players.map((p) => {
+              const b = activeGame.balls[p.id];
+              const pal = PLAYER_BALL_PALETTE[p.colorIndex % 4];
+              const isTurn = activeTurnPlayer?.id === p.id;
+              return (
+                <span
+                  key={p.id}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap ${
+                    isTurn ? 'font-bold text-white' : 'text-slate-400'
+                  }`}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full border shrink-0"
+                    style={{ backgroundColor: pal.fill, borderColor: pal.stroke }}
+                  />
+                  <span>{p.name}:</span>
+                  <span>{b?.sunk ? `In (${b.strokes})` : `${b?.strokes ?? 0}`}</span>
+                </span>
+              );
+            })}
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
+  // ================================================================
+  // SETUP / ONLINE LOBBY / FINAL PODIUM VIEW
+  // ================================================================
   return (
     <div className="w-full h-full bg-[#0a0a0c] text-white font-tabletop overflow-y-auto select-none">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-16">
@@ -1131,19 +1390,6 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {(activeGame.isPlaying || activeGame.isFinished) && (
-              <button
-                type="button"
-                onClick={() => {
-                  audio.playClick();
-                  setShowScorecard((s) => !s);
-                }}
-                className="h-9 px-3 rounded-xl bg-[#13161d] border border-white/10 hover:bg-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Scorecard</span>
-                {showScorecard ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              </button>
-            )}
             <button
               type="button"
               onClick={toggleMute}
@@ -1398,6 +1644,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                   type="button"
                   onClick={() => {
                     audio.playClick();
+                    resetActiveAnimation();
                     setRoomId(null);
                     setOnlineDoc(null);
                   }}
@@ -1406,261 +1653,6 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                   <LogOut size={13} />
                   <span>Leave Room</span>
                 </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ACTIVE 9-HOLE COURSE GAMEPLAY */}
-        {activeGame.isPlaying && (
-          <div className="space-y-4">
-            {isOnlineActive && roomId && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-mono-tabular font-semibold text-slate-400">
-                  Room {roomId}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    audio.playClick();
-                    setRoomId(null);
-                    setOnlineDoc(null);
-                  }}
-                  className="text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5 cursor-pointer"
-                >
-                  <LogOut size={13} />
-                  <span>Leave Room</span>
-                </button>
-              </div>
-            )}
-
-            {/* Compact Top Course HUD */}
-            <div className="bg-[#13161d] border border-white/10 rounded-2xl px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center font-mono-tabular font-extrabold text-sm">
-                  #{currentHoleObj.number}
-                </div>
-                <div>
-                  <div className="text-sm sm:text-base font-extrabold text-white">
-                    {currentHoleObj.name}
-                  </div>
-                  <div className="text-xs font-mono-tabular font-semibold text-slate-400">
-                    Hole {currentHoleObj.number}/9 · Par {currentHoleObj.par} · Stroke {Math.min(MAX_STROKES_PER_HOLE, activeBallStrokes)}
-                  </div>
-                </div>
-              </div>
-
-              {/* Player Turn & Power Strip */}
-              <div className="flex flex-wrap items-center gap-3">
-                {activeTurnPlayer && (
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-100">
-                    <span
-                      className="w-3.5 h-3.5 rounded-full border-2 shrink-0"
-                      style={{
-                        backgroundColor: PLAYER_BALL_PALETTE[activeTurnPlayer.colorIndex % 4].fill,
-                        borderColor: PLAYER_BALL_PALETTE[activeTurnPlayer.colorIndex % 4].stroke,
-                      }}
-                    />
-                    <span>
-                      {activeTurnPlayer.name}
-                      {activeTurnPlayer.isBot ? ' (CPU)' : ''}
-                    </span>
-                  </div>
-                )}
-
-                {/* Live Power Gauge */}
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Power
-                  </span>
-                  <div className="w-24 h-2.5 rounded-full bg-[#0a0c10] border border-white/10 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-75"
-                      style={{
-                        width: `${powerPct}%`,
-                        backgroundColor:
-                          powerPct > 78 ? '#EF4444' : powerPct > 45 ? '#FACC15' : '#22C55E',
-                      }}
-                    />
-                  </div>
-                  <span className="w-8 text-right font-mono-tabular text-[11px] font-bold text-slate-200">
-                    {powerPct}%
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Expandable 9-Hole Tabletop Scorecard */}
-            {showScorecard && (
-              <div className="bg-[#13161d] border border-white/10 rounded-2xl p-4 shadow-xl overflow-x-auto">
-                <table className="w-full text-xs font-mono-tabular border-collapse">
-                  <thead>
-                    <tr className="border-b border-white/10 text-slate-400">
-                      <th className="text-left py-2 pr-3 font-tabletop font-bold">Hole</th>
-                      {MINI_GOLF_HOLES.map((h) => (
-                        <th
-                          key={h.number}
-                          className={`px-2 py-2 text-center ${
-                            h.number - 1 === activeGame.holeIndex ? 'bg-emerald-500/20 text-emerald-300 rounded-t-md' : ''
-                          }`}
-                        >
-                          {h.number}
-                        </th>
-                      ))}
-                      <th className="pl-3 py-2 text-right font-bold text-white">Tot</th>
-                    </tr>
-                    <tr className="border-b border-white/10 text-slate-500">
-                      <td className="py-1.5 pr-3 font-tabletop font-semibold">Par</td>
-                      {MINI_GOLF_HOLES.map((h) => (
-                        <td key={h.number} className="px-2 py-1.5 text-center">
-                          {h.par}
-                        </td>
-                      ))}
-                      <td className="pl-3 py-1.5 text-right font-semibold">{TOTAL_COURSE_PAR}</td>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {activeGame.players.map((p) => {
-                      const scores = activeGame.scorecard[p.id] || [];
-                      const tot = getPlayerTotalStrokes(p.id);
-                      const completedPar = getPlayerCompletedPar(p.id);
-                      const pal = PLAYER_BALL_PALETTE[p.colorIndex % 4];
-                      return (
-                        <tr key={p.id} className="border-b border-white/5 last:border-b-0">
-                          <td className="py-2 pr-3 font-tabletop font-bold text-slate-200 whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1.5">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full border"
-                                style={{ backgroundColor: pal.fill, borderColor: pal.stroke }}
-                              />
-                              <span>{p.name}</span>
-                            </span>
-                          </td>
-                          {MINI_GOLF_HOLES.map((h, idx) => {
-                            const val = scores[idx];
-                            const isBirdie = val !== null && val < h.par;
-                            const isOver = val !== null && val > h.par;
-                            return (
-                              <td
-                                key={h.number}
-                                className={`px-2 py-2 text-center font-semibold ${
-                                  isBirdie
-                                    ? 'text-emerald-400'
-                                    : isOver
-                                      ? 'text-red-400'
-                                      : 'text-slate-200'
-                                }`}
-                              >
-                                {val ?? '–'}
-                              </td>
-                            );
-                          })}
-                          <td className="pl-3 py-2 text-right font-extrabold text-white whitespace-nowrap">
-                            {tot}{' '}
-                            {completedPar > 0 && (
-                              <span className="text-[11px] font-semibold text-slate-400">
-                                ({formatParDelta(tot, completedPar)})
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* Main 2D Golf Course Canvas */}
-            <div className="relative bg-[#13161d] border border-white/10 rounded-3xl p-2 sm:p-3 shadow-2xl">
-              <div className="relative w-full aspect-[5/3] rounded-2xl overflow-hidden bg-[#0f3a23]">
-                <canvas
-                  ref={canvasRef}
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={handlePointerUp}
-                  onPointerCancel={handlePointerUp}
-                  style={{ touchAction: 'none' }}
-                  className={`w-full h-full block ${canHumanAimNow ? 'cursor-crosshair' : 'cursor-default'}`}
-                />
-
-                {/* Hole Summary Overlay */}
-                {activeGame.holeSummary && (
-                  <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
-                    <div className="bg-[#13161d] border border-white/15 rounded-2xl shadow-2xl p-5 sm:p-6 max-w-md w-full space-y-4">
-                      <div className="text-center">
-                        <p className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-emerald-400">
-                          Hole {currentHoleObj.number} Complete · Par {currentHoleObj.par}
-                        </p>
-                        <h3 className="text-lg font-extrabold text-white mt-0.5">
-                          {currentHoleObj.name}
-                        </h3>
-                      </div>
-
-                      <div className="space-y-2">
-                        {activeGame.players.map((p) => {
-                          const holeScore = activeGame.scorecard[p.id]?.[activeGame.holeIndex] ?? 0;
-                          const pal = PLAYER_BALL_PALETTE[p.colorIndex % 4];
-                          return (
-                            <div
-                              key={p.id}
-                              className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#0a0c10] border border-white/10"
-                            >
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className="w-3.5 h-3.5 rounded-full border"
-                                  style={{ backgroundColor: pal.fill, borderColor: pal.stroke }}
-                                />
-                                <span className="text-sm font-bold text-slate-100">{p.name}</span>
-                              </div>
-                              <div className="font-mono-tabular text-sm font-bold text-white">
-                                {holeScore}{' '}
-                                <span className="text-xs text-slate-400">
-                                  ({formatParDelta(holeScore, currentHoleObj.par)})
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleAdvanceHole}
-                        className="w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition-colors cursor-pointer"
-                      >
-                        Next Hole · #{currentHoleObj.number + 1} {MINI_GOLF_HOLES[currentHoleObj.number]?.name}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Compact Instruction / Player Row Under Canvas */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-2.5">
-                <p className="text-xs font-medium text-slate-300">{statusBanner}</p>
-                <div className="flex flex-wrap items-center gap-3 text-xs font-mono-tabular">
-                  {activeGame.players.map((p) => {
-                    const b = activeGame.balls[p.id];
-                    const pal = PLAYER_BALL_PALETTE[p.colorIndex % 4];
-                    const isTurn = activeTurnPlayer?.id === p.id;
-                    return (
-                      <span
-                        key={p.id}
-                        className={`inline-flex items-center gap-1.5 ${
-                          isTurn ? 'font-bold text-white' : 'text-slate-400'
-                        }`}
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full border"
-                          style={{ backgroundColor: pal.fill, borderColor: pal.stroke }}
-                        />
-                        <span>{p.name}:</span>
-                        <span>{b?.sunk ? `Done (${b.strokes})` : `${b?.strokes ?? 0}`}</span>
-                      </span>
-                    );
-                  })}
-                </div>
               </div>
             </div>
           </div>
@@ -1682,7 +1674,6 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
               </h2>
             </div>
 
-            {/* Full 9-Hole Final Table */}
             <div className="overflow-x-auto">
               <table className="w-full text-xs font-mono-tabular border-collapse">
                 <thead>
@@ -1763,6 +1754,7 @@ export default function MiniGolfGame({ initialJoinId }: MiniGolfGameProps) {
                     type="button"
                     onClick={() => {
                       audio.playClick();
+                      resetActiveAnimation();
                       setOfflineStarted(false);
                       setOfflineFinished(false);
                     }}
