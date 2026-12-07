@@ -13,7 +13,8 @@ export type HowToPlayGameId =
   | 'connect4'
   | 'minigolf'
   | 'wordladder'
-  | 'snakesladders';
+  | 'snakesladders'
+  | 'secretsanta';
 
 export interface HowToPlayStep {
   label: string;
@@ -390,5 +391,29 @@ export const HOW_TO_PLAY_GUIDES: Record<HowToPlayGameId, HowToPlayGuide> = {
       },
     ],
     tip: 'Play with 2–4 players in Offline Pass & Play, mix in CPU bots, or host a 6-digit Online room with an invite link.',
+  },
+
+  secretsanta: {
+    id: 'secretsanta',
+    title: 'Secret Santa',
+    tagline: 'Draw secret gift recipients with exclusion rules and optional budget.',
+    theme: 'dark',
+    accentClass: 'text-rose-400',
+    buttonClass: 'bg-rose-500 text-white hover:bg-rose-400',
+    steps: [
+      {
+        label: 'Set Up the Group',
+        text: 'Add 3–20 participants in Offline mode or invite everyone into a 6-digit Online room. Optionally set a gift budget and add Exclusion Pairs for people who cannot draw each other.',
+      },
+      {
+        label: 'Private Reveal',
+        text: 'Offline, each player taps their own name from the grid to view their match once—after closing, their card fades and locks so nobody can peek. Online, each player unwraps their match privately on their own device.',
+      },
+      {
+        label: 'Re-Draw Anytime',
+        text: 'Need a fresh shuffle? Tap Re-Draw to generate brand-new valid assignments while keeping your budget and exclusion rules intact.',
+      },
+    ],
+    tip: 'In Online mode, even the host cannot see anyone else’s recipient—every assignment is stored privately for its assigned giver.',
   },
 };

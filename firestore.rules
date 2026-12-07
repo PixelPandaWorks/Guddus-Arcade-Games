@@ -1004,5 +1004,125 @@ service cloud.firestore {
                     );
     }
 
+    // ===================================
+    // SECRET SANTA ONLINE GAME
+    // ===================================
+
+    function isPlayerInSecretSanta() {
+      return isAuthenticated() && request.auth.uid in existing().playerIds;
+    }
+
+    function isValidSecretSantaGame(data) {
+      return data.keys().hasAll([
+               'status', 'hostId', 'playerIds', 'playerNames', 'exclusions',
+               'budget', 'revealedIds', 'drawNumber', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'status', 'hostId', 'playerIds', 'playerNames', 'exclusions',
+               'budget', 'revealedIds', 'drawNumber', 'createdAt', 'updatedAt'
+             ]) &&
+             data.status in ['waiting', 'drawn'] &&
+             data.hostId is string && data.hostId.size() <= 128 &&
+             data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 20 &&
+             data.playerIds[0] is string &&
+             data.playerNames is map &&
+             data.exclusions is list && data.exclusions.size() <= 60 &&
+             data.budget is string && data.budget.size() <= 40 &&
+             data.revealedIds is list && data.revealedIds.size() <= 20 &&
+             data.drawNumber is number && data.drawNumber >= 0 && data.drawNumber <= 1000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidSecretSantaAssignment(data) {
+      return data.keys().hasAll(['recipientId', 'recipientName', 'drawNumber', 'updatedAt']) &&
+             data.keys().hasOnly(['recipientId', 'recipientName', 'drawNumber', 'updatedAt']) &&
+             data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+             data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 40 &&
+             data.drawNumber is number && data.drawNumber >= 1 && data.drawNumber <= 1000 &&
+             data.updatedAt == request.time;
+    }
+
+    match /secret_santa_games/{gameId} {
+      allow get: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInSecretSanta());
+      allow list: if isAuthenticated() && (existing().status == 'waiting' || request.auth.uid in existing().playerIds);
+
+      allow create: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidSecretSantaGame(incoming()) &&
+                    incoming().hostId == request.auth.uid &&
+                    incoming().status == 'waiting' &&
+                    incoming().playerIds.size() == 1 &&
+                    incoming().playerIds[0] == request.auth.uid &&
+                    incoming().drawNumber == 0 &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+                    isValidId(gameId) &&
+                    isValidSecretSantaGame(incoming()) &&
+                    incoming().hostId == existing().hostId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time &&
+                    (
+                      // Action 1: Player joins waiting lobby
+                      (
+                        existing().status == 'waiting' &&
+                        incoming().status == 'waiting' &&
+                        !(request.auth.uid in existing().playerIds) &&
+                        (request.auth.uid in incoming().playerIds) &&
+                        incoming().playerIds.size() == existing().playerIds.size() + 1 &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'playerNames', 'updatedAt'])
+                      ) ||
+                      // Action 2: Non-host leaves waiting lobby
+                      (
+                        existing().status == 'waiting' &&
+                        incoming().status == 'waiting' &&
+                        (request.auth.uid in existing().playerIds) &&
+                        request.auth.uid != existing().hostId &&
+                        !(request.auth.uid in incoming().playerIds) &&
+                        incoming().playerIds.size() == existing().playerIds.size() - 1 &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'playerNames', 'exclusions', 'updatedAt'])
+                      ) ||
+                      // Action 3: Host updates budget/exclusions, manages waiting lobby, draws, re-draws, or resets
+                      (
+                        existing().hostId == request.auth.uid &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'status', 'playerIds', 'playerNames', 'exclusions',
+                          'budget', 'revealedIds', 'drawNumber', 'updatedAt'
+                        ])
+                      ) ||
+                      // Action 4: Participant marks themselves as revealed after unwrapping their match
+                      (
+                        isPlayerInSecretSanta() &&
+                        existing().status == 'drawn' &&
+                        incoming().status == 'drawn' &&
+                        !(request.auth.uid in existing().revealedIds) &&
+                        (request.auth.uid in incoming().revealedIds) &&
+                        incoming().revealedIds.size() == existing().revealedIds.size() + 1 &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['revealedIds', 'updatedAt'])
+                      )
+                    );
+
+      match /assignments/{uid} {
+        allow get: if isAuthenticated() &&
+                   isValidId(gameId) &&
+                   isValidId(uid) &&
+                   uid == request.auth.uid &&
+                   exists(/databases/$(database)/documents/secret_santa_games/$(gameId)) &&
+                   (request.auth.uid in get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data.playerIds);
+
+        allow list, delete: if false;
+
+        allow create, update: if isAuthenticated() &&
+                              isValidId(gameId) &&
+                              isValidId(uid) &&
+                              isValidSecretSantaAssignment(incoming()) &&
+                              exists(/databases/$(database)/documents/secret_santa_games/$(gameId)) &&
+                              get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data.hostId == request.auth.uid &&
+                              (uid in get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data.playerIds);
+      }
+    }
+
   }
 }

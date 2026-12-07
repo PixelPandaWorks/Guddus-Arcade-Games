@@ -547,6 +547,39 @@
         "consecutiveSixes", "lastMove", "lastEvent", "winnerId", "matchNumber",
         "createdAt", "updatedAt"
       ]
+    },
+    "SecretSantaGame": {
+      "title": "SecretSantaGame",
+      "description": "Online Secret Santa draw room for 3 to 20 participants with exclusions and optional budget",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["waiting", "drawn"] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "playerIds": { "type": "array", "items": { "type": "string" } },
+        "playerNames": { "type": "object", "additionalProperties": { "type": "string" } },
+        "exclusions": { "type": "array", "items": { "type": "object" } },
+        "budget": { "type": "string", "maxLength": 40 },
+        "revealedIds": { "type": "array", "items": { "type": "string" } },
+        "drawNumber": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "status", "hostId", "playerIds", "playerNames", "exclusions",
+        "budget", "revealedIds", "drawNumber", "createdAt", "updatedAt"
+      ]
+    },
+    "SecretSantaAssignment": {
+      "title": "SecretSantaAssignment",
+      "description": "Private per-player Secret Santa recipient document readable only by the assigned giver",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "maxLength": 128 },
+        "recipientName": { "type": "string", "maxLength": 40 },
+        "drawNumber": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "recipientName", "drawNumber", "updatedAt"]
     }
   },
   "firestore": {
@@ -597,6 +630,14 @@
     "/snakes_ladders_games/{gameId}": {
       "schema": { "$ref": "#/entities/SnakesLaddersGame" },
       "description": "Online 2 to 4 player Snakes & Ladders game rooms"
+    },
+    "/secret_santa_games/{gameId}": {
+      "schema": { "$ref": "#/entities/SecretSantaGame" },
+      "description": "Online Secret Santa draw rooms"
+    },
+    "/secret_santa_games/{gameId}/assignments/{uid}": {
+      "schema": { "$ref": "#/entities/SecretSantaAssignment" },
+      "description": "Private per-player Secret Santa recipient assignments"
     }
   }
 }
