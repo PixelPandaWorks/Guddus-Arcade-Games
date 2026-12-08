@@ -1012,6 +1012,18 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid in existing().playerIds;
     }
 
+    function isSecretSantaHost() {
+      return isAuthenticated() &&
+             request.auth.token.email == 'bmwaghela2611@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function secretSantaRevealAt(data) {
+      return ('revealAt' in data && data.revealAt is timestamp)
+        ? data.revealAt
+        : timestamp.date(2026, 12, 18);
+    }
+
     function isValidSecretSantaGame(data) {
       return data.keys().hasAll([
                'status', 'hostId', 'playerIds', 'playerNames', 'exclusions',
@@ -1019,17 +1031,17 @@ service cloud.firestore {
              ]) &&
              data.keys().hasOnly([
                'status', 'hostId', 'playerIds', 'playerNames', 'exclusions',
-               'budget', 'revealedIds', 'drawNumber', 'createdAt', 'updatedAt'
+               'budget', 'revealedIds', 'drawNumber', 'revealAt', 'createdAt', 'updatedAt'
              ]) &&
              data.status in ['waiting', 'drawn'] &&
              data.hostId is string && data.hostId.size() <= 128 &&
-             data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 20 &&
-             data.playerIds[0] is string &&
+             data.playerIds is list && data.playerIds.size() >= 0 && data.playerIds.size() <= 30 &&
              data.playerNames is map &&
              data.exclusions is list && data.exclusions.size() <= 60 &&
              data.budget is string && data.budget.size() <= 40 &&
-             data.revealedIds is list && data.revealedIds.size() <= 20 &&
+             data.revealedIds is list && data.revealedIds.size() <= 30 &&
              data.drawNumber is number && data.drawNumber >= 0 && data.drawNumber <= 1000 &&
+             (!('revealAt' in data) || data.revealAt is timestamp) &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp;
     }
@@ -1044,28 +1056,36 @@ service cloud.firestore {
     }
 
     match /secret_santa_games/{gameId} {
-      allow get: if isAuthenticated() && isValidId(gameId) && (resource == null || existing().status == 'waiting' || isPlayerInSecretSanta());
-      allow list: if isAuthenticated() && (existing().status == 'waiting' || request.auth.uid in existing().playerIds);
+      allow get: if isAuthenticated() && isValidId(gameId);
+      allow list: if isAuthenticated() && (existing().status == 'waiting' || request.auth.uid in existing().playerIds || isSecretSantaHost());
 
       allow create: if isAuthenticated() &&
                     isValidId(gameId) &&
                     isValidSecretSantaGame(incoming()) &&
-                    incoming().hostId == request.auth.uid &&
                     incoming().status == 'waiting' &&
-                    incoming().playerIds.size() == 1 &&
-                    incoming().playerIds[0] == request.auth.uid &&
                     incoming().drawNumber == 0 &&
                     incoming().createdAt == request.time &&
-                    incoming().updatedAt == request.time;
+                    incoming().updatedAt == request.time &&
+                    (
+                      (
+                        isSecretSantaHost() &&
+                        incoming().playerIds.size() <= 1 &&
+                        (incoming().playerIds.size() == 0 || incoming().playerIds[0] == request.auth.uid)
+                      ) ||
+                      (
+                        !('revealAt' in incoming()) &&
+                        incoming().playerIds.size() == 1 &&
+                        incoming().playerIds[0] == request.auth.uid
+                      )
+                    );
 
       allow update: if isAuthenticated() &&
                     isValidId(gameId) &&
                     isValidSecretSantaGame(incoming()) &&
-                    incoming().hostId == existing().hostId &&
                     incoming().createdAt == existing().createdAt &&
                     incoming().updatedAt == request.time &&
                     (
-                      // Action 1: Player joins waiting lobby
+                      // Action 1: Anyone joins open waiting waitlist
                       (
                         existing().status == 'waiting' &&
                         incoming().status == 'waiting' &&
@@ -1074,29 +1094,48 @@ service cloud.firestore {
                         incoming().playerIds.size() == existing().playerIds.size() + 1 &&
                         incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'playerNames', 'updatedAt'])
                       ) ||
-                      // Action 2: Non-host leaves waiting lobby
+                      // Action 2: Any waitlisted member exits freely before draw
                       (
                         existing().status == 'waiting' &&
                         incoming().status == 'waiting' &&
                         (request.auth.uid in existing().playerIds) &&
-                        request.auth.uid != existing().hostId &&
                         !(request.auth.uid in incoming().playerIds) &&
                         incoming().playerIds.size() == existing().playerIds.size() - 1 &&
                         incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'playerNames', 'exclusions', 'updatedAt'])
                       ) ||
-                      // Action 3: Host updates budget/exclusions, manages waiting lobby, draws, re-draws, or resets
+                      // Action 3: Waitlisted member or host updates optional budget or exclusions while open
                       (
-                        existing().hostId == request.auth.uid &&
+                        (isPlayerInSecretSanta() || isSecretSantaHost()) &&
+                        existing().status == 'waiting' &&
+                        incoming().status == 'waiting' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['exclusions', 'budget', 'updatedAt'])
+                      ) ||
+                      // Action 3B: Verified host sets or updates the reveal date & time while waiting
+                      (
+                        isSecretSantaHost() &&
+                        existing().status == 'waiting' &&
+                        incoming().status == 'waiting' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['revealAt', 'updatedAt']) &&
+                        incoming().revealAt is timestamp
+                      ) ||
+                      // Action 4: First waitlisted member at/after revealAt atomically locks & draws names
+                      (
+                        isPlayerInSecretSanta() &&
+                        existing().status == 'waiting' &&
+                        incoming().status == 'drawn' &&
+                        existing().playerIds.size() >= 3 &&
+                        request.time >= secretSantaRevealAt(existing()) &&
+                        incoming().drawNumber == existing().drawNumber + 1 &&
                         incoming().diff(existing()).affectedKeys().hasOnly([
-                          'status', 'playerIds', 'playerNames', 'exclusions',
-                          'budget', 'revealedIds', 'drawNumber', 'updatedAt'
+                          'status', 'exclusions', 'revealedIds', 'drawNumber', 'updatedAt'
                         ])
                       ) ||
-                      // Action 4: Participant marks themselves as revealed after unwrapping their match
+                      // Action 5: Participant marks themselves as revealed after unwrapping at/after revealAt
                       (
                         isPlayerInSecretSanta() &&
                         existing().status == 'drawn' &&
                         incoming().status == 'drawn' &&
+                        request.time >= secretSantaRevealAt(existing()) &&
                         !(request.auth.uid in existing().revealedIds) &&
                         (request.auth.uid in incoming().revealedIds) &&
                         incoming().revealedIds.size() == existing().revealedIds.size() + 1 &&
@@ -1110,17 +1149,21 @@ service cloud.firestore {
                    isValidId(uid) &&
                    uid == request.auth.uid &&
                    exists(/databases/$(database)/documents/secret_santa_games/$(gameId)) &&
+                   request.time >= secretSantaRevealAt(get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data) &&
                    (request.auth.uid in get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data.playerIds);
 
-        allow list, delete: if false;
+        allow list, update, delete: if false;
 
-        allow create, update: if isAuthenticated() &&
-                              isValidId(gameId) &&
-                              isValidId(uid) &&
-                              isValidSecretSantaAssignment(incoming()) &&
-                              exists(/databases/$(database)/documents/secret_santa_games/$(gameId)) &&
-                              get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data.hostId == request.auth.uid &&
-                              (uid in get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data.playerIds);
+        allow create: if isAuthenticated() &&
+                      isValidId(gameId) &&
+                      isValidId(uid) &&
+                      isValidSecretSantaAssignment(incoming()) &&
+                      exists(/databases/$(database)/documents/secret_santa_games/$(gameId)) &&
+                      request.time >= secretSantaRevealAt(get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data) &&
+                      get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data.status == 'waiting' &&
+                      getAfter(/databases/$(database)/documents/secret_santa_games/$(gameId)).data.status == 'drawn' &&
+                      (request.auth.uid in get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data.playerIds) &&
+                      (uid in get(/databases/$(database)/documents/secret_santa_games/$(gameId)).data.playerIds);
       }
     }
 

@@ -561,6 +561,7 @@
         "budget": { "type": "string", "maxLength": 40 },
         "revealedIds": { "type": "array", "items": { "type": "string" } },
         "drawNumber": { "type": "number" },
+        "revealAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

@@ -402,18 +402,18 @@ export const HOW_TO_PLAY_GUIDES: Record<HowToPlayGameId, HowToPlayGuide> = {
     buttonClass: 'bg-rose-500 text-white hover:bg-rose-400',
     steps: [
       {
-        label: 'Set Up the Group',
-        text: 'Add 3–20 participants in Offline mode or invite everyone into a 6-digit Online room. Optionally set a gift budget and add Exclusion Pairs for people who cannot draw each other.',
+        label: 'Open Online Waitlist',
+        text: 'In Online mode, no room code is needed—share the link and let everyone enter their name to join or exit the waitlist freely before the scheduled reveal.',
       },
       {
-        label: 'Private Reveal',
-        text: 'Offline, each player taps their own name from the grid to view their match once—after closing, their card fades and locks so nobody can peek. Online, each player unwraps their match privately on their own device.',
+        label: 'Host-Scheduled Reveal',
+        text: 'Only the host can set or change the unlock date and time. Secret names stay locked until that exact time, when each waitlisted person privately opens their own match.',
       },
       {
-        label: 'Re-Draw Anytime',
-        text: 'Need a fresh shuffle? Tap Re-Draw to generate brand-new valid assignments while keeping your budget and exclusion rules intact.',
+        label: 'Offline Pass-the-Phone',
+        text: 'Need an instant local draw? Use Offline mode to add 3–30 names, set a budget or exclusion pairs, and tap each card once—after closing, the card fades and locks.',
       },
     ],
-    tip: 'In Online mode, even the host cannot see anyone else’s recipient—every assignment is stored privately for its assigned giver.',
+    tip: 'Come back using the same browser/device when the countdown hits zero so your spot on the online waitlist is recognized automatically.',
   },
 };

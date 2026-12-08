@@ -1,5 +1,5 @@
 export const MIN_SANTA_PLAYERS = 3;
-export const MAX_SANTA_PLAYERS = 20;
+export const MAX_SANTA_PLAYERS = 30;
 
 export interface ExclusionPair {
   a: string;
