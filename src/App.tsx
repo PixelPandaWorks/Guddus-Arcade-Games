@@ -25,9 +25,10 @@ import MiniGolfGame from './components/MiniGolfGame';
 import WordLadderGame from './components/WordLadderGame';
 import SnakesLaddersGame from './components/SnakesLaddersGame';
 import SecretSantaGame from './components/SecretSantaGame';
+import CharadesGame from './components/CharadesGame';
 import { HowToPlayModal, HowToPlayTrigger } from './components/HowToPlayModal';
 import { HOW_TO_PLAY_GUIDES, HowToPlayGameId } from './data/howToPlayData';
-import { Target, Crown, Ghost, Anchor, CircleDot, Hash, Flag, ArrowUpDown, TrendingUp, Gift } from 'lucide-react'; // For Ludo/Chess/Mr. White/Tabletop icons
+import { Target, Crown, Ghost, Anchor, CircleDot, Hash, Flag, ArrowUpDown, TrendingUp, Gift, Clapperboard } from 'lucide-react'; // For Ludo/Chess/Mr. White/Tabletop icons
 
 type ActiveGameId =
   | 'menu'
@@ -50,7 +51,8 @@ type ActiveGameId =
   | 'minigolf'
   | 'wordladder'
   | 'snakesladders'
-  | 'secretsanta';
+  | 'secretsanta'
+  | 'charades';
 
 function isHowToPlayGame(game: ActiveGameId): game is HowToPlayGameId {
   return game in HOW_TO_PLAY_GUIDES;
@@ -60,7 +62,7 @@ export default function App() {
   const [activeGame, setActiveGame] = useState<ActiveGameId>(() => {
     const params = new URLSearchParams(window.location.search);
     const gameParam = params.get('game');
-    const validGames = ['sonar', 'symbiosis', 'paradox', 'umbra', 'cipher', 'yahtzee', 'sudoku', 'eclipse', 'enigma', 'override', 'ludo', 'chess', 'mrwhite', 'battleship', 'connect4', 'xo', 'minigolf', 'wordladder', 'snakesladders', 'secretsanta'];
+    const validGames = ['sonar', 'symbiosis', 'paradox', 'umbra', 'cipher', 'yahtzee', 'sudoku', 'eclipse', 'enigma', 'override', 'ludo', 'chess', 'mrwhite', 'battleship', 'connect4', 'xo', 'minigolf', 'wordladder', 'snakesladders', 'secretsanta', 'charades'];
     if (gameParam && validGames.includes(gameParam)) {
       return gameParam as ActiveGameId;
     }
@@ -163,6 +165,7 @@ export default function App() {
   if (activeGame === 'wordladder') return renderGameShell('wordladder', 'bg-[#0a0a0c]', 'tabletop', <WordLadderGame />);
   if (activeGame === 'snakesladders') return renderGameShell('snakesladders', 'bg-[#0a0a0c]', 'tabletop', <SnakesLaddersGame initialJoinId={joinId} />);
   if (activeGame === 'secretsanta') return renderGameShell('secretsanta', 'bg-[#0a0a0c]', 'tabletop', <SecretSantaGame initialJoinId={joinId} />);
+  if (activeGame === 'charades') return renderGameShell('charades', 'bg-[#0a0a0c]', 'tabletop', <CharadesGame />);
 
   return (
     <div className="w-full h-screen bg-black font-sans text-white select-none overflow-x-hidden overflow-y-auto">
@@ -366,11 +369,21 @@ export default function App() {
         </button>
         <button
           onClick={() => setActiveGame('secretsanta')}
-          className="px-6 py-4 border border-rose-400/60 text-rose-300 text-xs tracking-[0.3em] rounded-xl hover:bg-rose-500 hover:text-white transition-all duration-300 flex justify-between items-center group sm:col-span-2 cursor-pointer shadow-[0_0_16px_rgba(244,63,94,0.14)]"
+          className="px-6 py-4 border border-rose-400/60 text-rose-300 text-xs tracking-[0.3em] rounded-xl hover:bg-rose-500 hover:text-white transition-all duration-300 flex justify-between items-center group cursor-pointer"
         >
           <div className="flex items-center gap-3">
             <Gift size={18} className="opacity-60 group-hover:opacity-100" />
             <span>SECRET SANTA</span>
+          </div>
+          <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+        </button>
+        <button
+          onClick={() => setActiveGame('charades')}
+          className="px-6 py-4 border border-fuchsia-400/60 text-fuchsia-300 text-xs tracking-[0.3em] rounded-xl hover:bg-fuchsia-500 hover:text-white transition-all duration-300 flex justify-between items-center group cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <Clapperboard size={18} className="opacity-60 group-hover:opacity-100" />
+            <span>CHARADES</span>
           </div>
           <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
         </button>

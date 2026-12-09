@@ -14,7 +14,8 @@ export type HowToPlayGameId =
   | 'minigolf'
   | 'wordladder'
   | 'snakesladders'
-  | 'secretsanta';
+  | 'secretsanta'
+  | 'charades';
 
 export interface HowToPlayStep {
   label: string;
@@ -415,5 +416,29 @@ export const HOW_TO_PLAY_GUIDES: Record<HowToPlayGameId, HowToPlayGuide> = {
       },
     ],
     tip: 'Come back using the same browser/device when the countdown hits zero so your spot on the online waitlist is recognized automatically.',
+  },
+
+  charades: {
+    id: 'charades',
+    title: 'Charades',
+    tagline: 'Act out movies, songs, idioms, and custom AI themes before time runs out.',
+    theme: 'dark',
+    accentClass: 'text-fuchsia-400',
+    buttonClass: 'bg-fuchsia-500 text-white hover:bg-fuchsia-400',
+    steps: [
+      {
+        label: '1,100+ Cards & Custom AI Themes',
+        text: 'Mix any of the 10 expanded offline decks—Hollywood, Bollywood, English & Hindi Songs, Sports, Animals, Objects, Idioms, Actions, and Food—or generate brand-new AI cards for any custom topic.',
+      },
+      {
+        label: 'Act Without Speaking',
+        text: 'Hand the screen to the actor so guessers cannot peek. Mime the prompt using gestures and word-count fingers—cards never repeat during an active session!',
+      },
+      {
+        label: 'Score & Review',
+        text: 'Tap Got It! (+1) as soon as your team guesses right, or Pass to move on. After the buzzer, tap any card in the summary to fix close calls.',
+      },
+    ],
+    tip: 'Use the word-count pill on each card to hold up how many words are in the title, and tap the eye icon anytime if someone walks behind you.',
   },
 };
