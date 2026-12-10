@@ -87,7 +87,7 @@ const OFFLINE_STORAGE_KEY = 'arcadia_secret_santa_offline_v1';
 const OPEN_ROOM_ID = 'open_secret_santa';
 const HOST_EMAIL = 'bmwaghela2611@gmail.com';
 // Default fallback if the host hasn't customized a reveal schedule yet (matches Firestore rules)
-const DEFAULT_REVEAL_DATE = new Date(Date.UTC(2026, 11, 18, 0, 0, 0));
+const DEFAULT_REVEAL_DATE = new Date(Date.UTC(2026, 11, 13, 0, 0, 0));
 
 function toDateTimeLocalValue(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -779,7 +779,7 @@ export default function SecretSantaGame({ initialJoinId }: SecretSantaGameProps)
             return nextDrawNumber;
           }
 
-          // Another participant committed the Dec 18 draw right before us
+          // Another participant committed the reveal draw right before us
           if (!data.revealedIds.includes(user.uid)) {
             tx.update(roomRef, {
               revealedIds: [...data.revealedIds, user.uid],

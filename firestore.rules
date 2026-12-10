@@ -1021,7 +1021,7 @@ service cloud.firestore {
     function secretSantaRevealAt(data) {
       return ('revealAt' in data && data.revealAt is timestamp)
         ? data.revealAt
-        : timestamp.date(2026, 12, 18);
+        : timestamp.date(2026, 12, 13);
     }
 
     function isValidSecretSantaGame(data) {
