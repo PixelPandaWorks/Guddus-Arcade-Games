@@ -10,9 +10,11 @@ import {
   Eye,
   EyeOff,
   Gift,
+  KeyRound,
   Lock,
   LogOut,
   Plus,
+  RotateCcw,
   Settings2,
   ShieldCheck,
   Shuffle,
@@ -27,8 +29,10 @@ import {
 } from 'lucide-react';
 import {
   GoogleAuthProvider,
+  getRedirectResult,
   signInAnonymously,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
 } from 'firebase/auth';
 import {
@@ -38,6 +42,7 @@ import {
   runTransaction,
   serverTimestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { useTabletopAuth } from './DaylightOnlinePanel';
@@ -88,6 +93,14 @@ const OPEN_ROOM_ID = 'open_secret_santa';
 const HOST_EMAIL = 'bmwaghela2611@gmail.com';
 // Default fallback if the host hasn't customized a reveal schedule yet (matches Firestore rules)
 const DEFAULT_REVEAL_DATE = new Date(Date.UTC(2026, 11, 13, 0, 0, 0));
+
+async function sha256Hex(raw: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`arcadia_santa_host_v1:${raw.trim()}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
 
 function toDateTimeLocalValue(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -219,6 +232,13 @@ export default function SecretSantaGame({ initialJoinId }: SecretSantaGameProps)
   );
   const [hostAuthBusy, setHostAuthBusy] = useState(false);
   const [scheduleSaved, setScheduleSaved] = useState(false);
+  const [hostClaimStatus, setHostClaimStatus] = useState<{
+    claimed: boolean;
+    ownerUid: string;
+  } | null>(null);
+  const [showHostUnlockForm, setShowHostUnlockForm] = useState(false);
+  const [hostPassphraseDraft, setHostPassphraseDraft] = useState('');
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const budgetFocusedRef = useRef(false);
   const revealInputFocusedRef = useRef(false);
@@ -232,6 +252,13 @@ export default function SecretSantaGame({ initialJoinId }: SecretSantaGameProps)
       budget: offlineBudget,
     });
   }, [offlinePlayers, offlineExclusions, offlineBudget]);
+
+  // Complete any pending Google redirect sign-in on mount
+  useEffect(() => {
+    getRedirectResult(auth).catch(() => {
+      // ignore non-redirect loads
+    });
+  }, []);
 
   // Live 1-second countdown ticker while in Online mode
   useEffect(() => {
@@ -255,13 +282,17 @@ export default function SecretSantaGame({ initialJoinId }: SecretSantaGameProps)
   const isRevealUnlocked = nowMs >= activeRevealDate.getTime();
   const countdownText = useMemo(() => formatCountdown(msUntilUnlock), [msUntilUnlock]);
 
-  const isVerifiedHost = Boolean(
+  const isVerifiedGoogleHost = Boolean(
     user &&
       !user.isAnonymous &&
       user.email?.toLowerCase() === HOST_EMAIL &&
       user.emailVerified
   );
-  const isNonHostGoogleUser = Boolean(user && !user.isAnonymous && !isVerifiedHost);
+  const isPassphraseHost = Boolean(
+    user && hostClaimStatus?.claimed && hostClaimStatus.ownerUid === user.uid
+  );
+  const isVerifiedHost = isVerifiedGoogleHost || isPassphraseHost;
+  const isNonHostGoogleUser = Boolean(user && !user.isAnonymous && !isVerifiedGoogleHost);
 
   // Sync the host date-time picker draft when Firestore updates (unless actively editing)
   useEffect(() => {
@@ -280,6 +311,30 @@ export default function SecretSantaGame({ initialJoinId }: SecretSantaGameProps)
       setOnlineError(err instanceof Error ? err.message : 'Could not connect to waitlist.');
     });
   }, [authReady, mode, user]);
+
+  // Subscribe to public host-claim status (contains only claimed flag + ownerUid, never any secret)
+  useEffect(() => {
+    if (mode !== 'online' || !user) return;
+    const statusRef = doc(db, 'secret_santa_host', 'status');
+    const unsub = onSnapshot(
+      statusRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setHostClaimStatus({ claimed: false, ownerUid: '' });
+          return;
+        }
+        const data = snap.data() as { claimed?: boolean; ownerUid?: string };
+        setHostClaimStatus({
+          claimed: Boolean(data.claimed),
+          ownerUid: data.ownerUid || '',
+        });
+      },
+      () => {
+        setHostClaimStatus({ claimed: false, ownerUid: '' });
+      }
+    );
+    return () => unsub();
+  }, [mode, user]);
 
   // Subscribe to the single shared Open Secret Santa waitlist document
   useEffect(() => {
@@ -544,20 +599,111 @@ export default function SecretSantaGame({ initialJoinId }: SecretSantaGameProps)
   const handleHostGoogleSignIn = async () => {
     setHostAuthBusy(true);
     setOnlineError(null);
+    const startedAt = Date.now();
     try {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       await signInWithPopup(auth, provider);
+      setShowHostUnlockForm(false);
       gameAudio.click();
     } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      const code = (err as { code?: string })?.code || '';
+      const elapsed = Date.now() - startedAt;
+
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        try {
+          const provider = new GoogleAuthProvider();
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch {
+          setShowHostUnlockForm(true);
+          setOnlineError(
+            'Google sign-in is blocked in this preview window—use Host Passphrase below to unlock Host Controls right away.'
+          );
+          return;
+        }
+      }
+
+      if (code === 'auth/popup-closed-by-user' && elapsed >= 1500) {
         return;
       }
-      if (code === 'auth/popup-blocked') {
-        setOnlineError('Sign-in popup was blocked by your browser. Please allow popups and try again.');
+
+      setShowHostUnlockForm(true);
+      if (
+        code === 'auth/unauthorized-domain' ||
+        code === 'auth/operation-not-allowed' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
+        setOnlineError(
+          'Google sign-in is unavailable inside this browser/preview context—use Host Passphrase below to unlock Host Controls immediately.'
+        );
       } else {
-        setOnlineError(err instanceof Error ? err.message : 'Could not sign in as host.');
+        setOnlineError(
+          `${err instanceof Error ? err.message : 'Could not sign in with Google.'} You can use Host Passphrase below instead.`
+        );
+      }
+    } finally {
+      setHostAuthBusy(false);
+    }
+  };
+
+  const handleHostPassphraseSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = hostPassphraseDraft.trim();
+    if (trimmed.length < 6) {
+      gameAudio.error();
+      setOnlineError('Use a host passphrase of at least 6 characters.');
+      return;
+    }
+
+    setHostAuthBusy(true);
+    setOnlineError(null);
+    try {
+      let activeUser = auth.currentUser;
+      if (!activeUser) {
+        const cred = await signInAnonymously(auth);
+        activeUser = cred.user;
+      }
+
+      const pinHash = await sha256Hex(trimmed);
+      const vaultRef = doc(db, 'secret_santa_host', 'vault');
+      const statusRef = doc(db, 'secret_santa_host', 'status');
+      const batch = writeBatch(db);
+
+      if (!hostClaimStatus?.claimed) {
+        batch.set(vaultRef, {
+          pinHash,
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(statusRef, {
+          claimed: true,
+          ownerUid: activeUser.uid,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.update(vaultRef, {
+          pinHash,
+          updatedAt: serverTimestamp(),
+        });
+        batch.update(statusRef, {
+          claimed: true,
+          ownerUid: activeUser.uid,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      await batch.commit();
+      setHostPassphraseDraft('');
+      setShowHostUnlockForm(false);
+      gameAudio.win();
+    } catch (err) {
+      gameAudio.error();
+      const code = (err as { code?: string })?.code;
+      if (code === 'permission-denied') {
+        setOnlineError('Incorrect host passphrase. Please try again.');
+      } else {
+        setOnlineError(err instanceof Error ? err.message : 'Could not unlock host controls.');
       }
     } finally {
       setHostAuthBusy(false);
@@ -567,6 +713,7 @@ export default function SecretSantaGame({ initialJoinId }: SecretSantaGameProps)
   const handleHostSignOut = async () => {
     setHostAuthBusy(true);
     setOnlineError(null);
+    setConfirmResetOpen(false);
     try {
       anonInitRef.current = false;
       await signOut(auth);
@@ -575,6 +722,34 @@ export default function SecretSantaGame({ initialJoinId }: SecretSantaGameProps)
       setOnlineError(err instanceof Error ? err.message : 'Could not sign out.');
     } finally {
       setHostAuthBusy(false);
+    }
+  };
+
+  const handleHostResetWaitlist = async () => {
+    if (!user || !isVerifiedHost || !onlineRoom) return;
+    setOnlineBusy(true);
+    setOnlineError(null);
+    try {
+      await updateDoc(doc(db, 'secret_santa_games', OPEN_ROOM_ID), {
+        status: 'waiting',
+        playerIds: [],
+        playerNames: {},
+        exclusions: [],
+        revealedIds: [],
+        budget: '',
+        revealAt: Timestamp.fromDate(DEFAULT_REVEAL_DATE),
+        updatedAt: serverTimestamp(),
+      });
+      setMyAssignment(null);
+      setUnwrappedDrawNumber(0);
+      setHideOnlineRecipient(false);
+      setConfirmResetOpen(false);
+      gameAudio.click();
+    } catch (err) {
+      gameAudio.error();
+      setOnlineError(err instanceof Error ? err.message : 'Could not reset the waitlist.');
+    } finally {
+      setOnlineBusy(false);
     }
   };
 
@@ -1193,60 +1368,109 @@ export default function SecretSantaGame({ initialJoinId }: SecretSantaGameProps)
                 )}
               </div>
 
-              {/* HOST-ONLY REVEAL DATE & TIME PICKER */}
-              {isVerifiedHost && waitlistStatus === 'waiting' && (
-                <form
-                  onSubmit={handleHostSaveRevealAt}
-                  className="rounded-xl bg-amber-500/8 border border-amber-400/30 p-3.5 space-y-2.5"
-                >
+              {/* HOST-ONLY CONTROLS (SCHEDULE PICKER + RESET WAITLIST) */}
+              {isVerifiedHost && (
+                <div className="rounded-xl bg-amber-500/8 border border-amber-400/30 p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-amber-200">
                       <ShieldCheck size={14} className="text-amber-400 shrink-0" />
-                      <span>Host · Set Reveal Date &amp; Time</span>
+                      <span>Host Controls</span>
                     </div>
-                    <button
-                      type="button"
-                      disabled={hostAuthBusy}
-                      onClick={handleHostSignOut}
-                      className="text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      Sign out
-                    </button>
+                    <div className="flex items-center gap-3">
+                      {onlineRoom && !confirmResetOpen && (
+                        <button
+                          type="button"
+                          disabled={onlineBusy}
+                          onClick={() => {
+                            gameAudio.click();
+                            setConfirmResetOpen(true);
+                          }}
+                          className="text-[11px] font-semibold text-rose-300 hover:text-rose-200 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw size={11} />
+                          <span>Reset Waitlist</span>
+                        </button>
+                      )}
+                      {isVerifiedGoogleHost && (
+                        <button
+                          type="button"
+                          disabled={hostAuthBusy}
+                          onClick={handleHostSignOut}
+                          className="text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
+                        >
+                          Sign out
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <input
-                      type="datetime-local"
-                      value={revealDateDraft}
-                      onFocus={() => {
-                        revealInputFocusedRef.current = true;
-                      }}
-                      onBlur={() => {
-                        revealInputFocusedRef.current = false;
-                      }}
-                      onChange={(e) => {
-                        setRevealDateDraft(e.target.value);
-                        setScheduleSaved(false);
-                        setOnlineError(null);
-                      }}
-                      className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#0a0c10] border border-white/15 text-xs sm:text-sm font-mono text-white [color-scheme:dark] focus:outline-none focus:border-amber-400"
-                    />
-                    <button
-                      type="submit"
-                      disabled={onlineBusy || !revealDateDraft}
-                      className="h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                  {confirmResetOpen && (
+                    <div className="rounded-lg bg-rose-500/12 border border-rose-400/35 p-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-rose-100">
+                        Clear all participants &amp; reopen waitlist for Dec 13?
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={onlineBusy}
+                          onClick={handleHostResetWaitlist}
+                          className="h-7 px-2.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          Confirm Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmResetOpen(false)}
+                          className="h-7 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {waitlistStatus === 'waiting' ? (
+                    <form
+                      onSubmit={handleHostSaveRevealAt}
+                      className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
                     >
-                      {scheduleSaved ? (
-                        <>
-                          <Check size={14} />
-                          <span>Saved</span>
-                        </>
-                      ) : (
-                        <span>{onlineBusy ? 'Saving...' : 'Save Schedule'}</span>
-                      )}
-                    </button>
-                  </div>
-                </form>
+                      <input
+                        type="datetime-local"
+                        value={revealDateDraft}
+                        onFocus={() => {
+                          revealInputFocusedRef.current = true;
+                        }}
+                        onBlur={() => {
+                          revealInputFocusedRef.current = false;
+                        }}
+                        onChange={(e) => {
+                          setRevealDateDraft(e.target.value);
+                          setScheduleSaved(false);
+                          setOnlineError(null);
+                        }}
+                        className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#0a0c10] border border-white/15 text-xs sm:text-sm font-mono text-white [color-scheme:dark] focus:outline-none focus:border-amber-400"
+                      />
+                      <button
+                        type="submit"
+                        disabled={onlineBusy || !revealDateDraft}
+                        className="h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                      >
+                        {scheduleSaved ? (
+                          <>
+                            <Check size={14} />
+                            <span>Saved</span>
+                          </>
+                        ) : (
+                          <span>{onlineBusy ? 'Saving...' : 'Save Schedule'}</span>
+                        )}
+                      </button>
+                    </form>
+                  ) : (
+                    <p className="text-[11px] text-amber-200/80">
+                      Names have been drawn. Tap <strong>Reset Waitlist</strong> above whenever you want to clear a test run and reopen the waitlist.
+                    </p>
+                  )}
+                </div>
               )}
 
               {onlineLoading && !onlineRoom ? (
@@ -1431,36 +1655,105 @@ export default function SecretSantaGame({ initialJoinId }: SecretSantaGameProps)
                     </div>
                   )}
 
-                  {/* Subtle Host Sign-In Footer (non-host view) */}
-                  {!isVerifiedHost && waitlistStatus === 'waiting' && (
-                    <div className="pt-2 border-t border-white/8 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                      {isNonHostGoogleUser ? (
-                        <>
-                          <span className="truncate">
-                            Signed in as {user?.email} (only the host can change the schedule)
-                          </span>
-                          <button
-                            type="button"
-                            disabled={hostAuthBusy}
-                            onClick={handleHostSignOut}
-                            className="font-semibold text-slate-300 hover:text-white underline cursor-pointer shrink-0"
-                          >
-                            Switch account
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <span>Only the host can change the reveal date &amp; time.</span>
-                          <button
-                            type="button"
-                            disabled={hostAuthBusy}
-                            onClick={handleHostGoogleSignIn}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 text-slate-200 font-semibold transition-colors cursor-pointer shrink-0"
-                          >
-                            <ShieldCheck size={13} className="text-amber-400" />
-                            <span>{hostAuthBusy ? 'Signing in...' : 'Host Sign In'}</span>
-                          </button>
-                        </>
+                  {/* Subtle Host Unlock Footer (non-host view) */}
+                  {!isVerifiedHost && (
+                    <div className="pt-2.5 border-t border-white/8 space-y-2.5 text-[11px] text-slate-400">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {isNonHostGoogleUser ? (
+                          <>
+                            <span className="truncate">
+                              Signed in as {user?.email} (not the host email)
+                            </span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setShowHostUnlockForm((v) => !v)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 text-slate-200 font-semibold cursor-pointer"
+                              >
+                                <KeyRound size={12} className="text-amber-400" />
+                                <span>Passphrase</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={hostAuthBusy}
+                                onClick={handleHostSignOut}
+                                className="font-semibold text-slate-300 hover:text-white underline cursor-pointer"
+                              >
+                                Switch
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <span>Only the host can change the schedule or reset.</span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={hostAuthBusy}
+                                onClick={() => {
+                                  gameAudio.click();
+                                  setShowHostUnlockForm((v) => !v);
+                                  setOnlineError(null);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 font-semibold transition-colors cursor-pointer"
+                              >
+                                <KeyRound size={12} className="text-amber-400" />
+                                <span>
+                                  {hostClaimStatus?.claimed ? 'Host Unlock' : 'Claim Host'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={hostAuthBusy}
+                                onClick={handleHostGoogleSignIn}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 text-slate-200 font-semibold transition-colors cursor-pointer"
+                              >
+                                <ShieldCheck size={12} className="text-slate-300" />
+                                <span>{hostAuthBusy ? 'Working...' : 'Google'}</span>
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {showHostUnlockForm && (
+                        <form
+                          onSubmit={handleHostPassphraseSubmit}
+                          className="rounded-xl bg-[#0a0c10] border border-amber-400/30 p-3 space-y-2"
+                        >
+                          <p className="text-[11px] text-amber-200 font-semibold">
+                            {hostClaimStatus?.claimed
+                              ? 'Enter your Host Passphrase to unlock Host Controls on this device:'
+                              : 'First-time setup: create a secret Host Passphrase (min 6 characters) so only you can edit the schedule or reset.'}
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="password"
+                              value={hostPassphraseDraft}
+                              onChange={(e) => {
+                                setHostPassphraseDraft(e.target.value.slice(0, 48));
+                                setOnlineError(null);
+                              }}
+                              placeholder={
+                                hostClaimStatus?.claimed
+                                  ? 'Enter host passphrase...'
+                                  : 'Create secret host passphrase...'
+                              }
+                              className="flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#13161d] border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                            />
+                            <button
+                              type="submit"
+                              disabled={hostAuthBusy || hostPassphraseDraft.trim().length < 6}
+                              className="h-9 px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-bold cursor-pointer shrink-0"
+                            >
+                              {hostAuthBusy
+                                ? '...'
+                                : hostClaimStatus?.claimed
+                                  ? 'Unlock'
+                                  : 'Set Host'}
+                            </button>
+                          </div>
+                        </form>
                       )}
                     </div>
                   )}
